@@ -1,8 +1,9 @@
 # SDNFV-team-project
 
 1. 方案：controller 動態配置
-    OVS/P4 Switch 的記憶體有限 
-    不同時段（日常網頁瀏覽 vs. 資料中心）的網路流量偏斜度 α 會劇烈變化。
+
+    - OVS/P4 Switch 的記憶體有限
+    - 不同時段（日常網頁瀏覽 vs. 資料中心）的網路流量偏斜度 α 會劇烈變化。
     - 若 SDN controller 一律依據 CM Sketch 論文的最壞情況公式 w = | e/ϵ | 靜態分配 Switch 的暫存器記憶體，在高度偏斜的實際網路中很浪費 SRAM 空間。
     - 實驗設計：
         1. 除了合成 Zipf 分布，加入公開的真實網路封包資料集 (CAIDA, MAWI backbone traces)
@@ -12,23 +13,24 @@
             - 滿足相同（$\epsilon$）下，根據偏斜度動態下發配置，增減 switch 裡 sketch 的寬度 w
             - 量化節省的 SRAM 比例與維持的 Heavy Hitter 偵測準確率。
 
-2. topo
-  node:
-  - 1 台 SDN controller（c0）： 執行 Ryu（Python 撰寫）。
-  - 1 台 switch（s1）：作為 Data Plane 測量點，所有流量必經此處。
-  - 多組 sender/receiver host（h1 ~ h4 或更多）：分別模擬不同流量特徵的 src/dst（Elephant flows 與 Mice flows）。
-    - sender（h1, h2）
-      - h1 for Elephant Flows（ex: iperf3 持續發送大封包串流）。
-      - h2 for Mice Flows（ex: Scapy 或 hping3 隨機變換 src/dst Port 發送大量低頻封包）。
-    - receviver（h3, h4）
-  link:
-  - Control Plane: c0 ── OpenFlow / P4Runtime ── s1
-    - 定期向 s1 採樣（Sampling）或讀取計數器狀態。
-    - 估算當前流量分布的偏斜度（Skewness α）。
-    - 動態計算並下發新的 Sketch 寬度參數 w（模擬調整 SRAM 配置）。
-  - Data Plane：
-    - sender（h1, h2）── s1 Ingress Ports（eth1, eth2）。
-    - receviver（h3, h4）── s1 Egress Ports（eth3, eth4）
+3. topo
+
+    - node:
+        - 1 台 SDN controller（c0）： 執行 Ryu（Python 撰寫）。
+        - 1 台 switch（s1）：作為 Data Plane 測量點，所有流量必經此處。
+        - 多組 sender/receiver host（h1 ~ h4 或更多）：分別模擬不同流量特徵的 src/dst（Elephant flows 與 Mice flows）。
+            - sender（h1, h2）
+                - h1 for Elephant Flows（ex: iperf3 持續發送大封包串流）。
+                - h2 for Mice Flows（ex: Scapy 或 hping3 隨機變換 src/dst Port 發送大量低頻封包）。
+            - receviver（h3, h4）
+    - link:
+        - Control Plane: c0 ── OpenFlow / P4Runtime ── s1
+            - 定期向 s1 採樣（Sampling）或讀取計數器狀態。
+            - 估算當前流量分布的偏斜度（Skewness α）。
+            - 動態計算並下發新的 Sketch 寬度參數 w（模擬調整 SRAM 配置）。
+        - Data Plane：
+            - sender（h1, h2）── s1 Ingress Ports（eth1, eth2）。
+            - receviver（h3, h4）── s1 Egress Ports（eth3, eth4）
   ```
                          c0 (估算 α 動態調整 w)
                            │
