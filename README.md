@@ -4,13 +4,13 @@
 
     - OVS/P4 Switch 的記憶體有限
     - 不同時段（日常網頁瀏覽 vs. 資料中心）的網路流量偏斜度 α 會劇烈變化。
-    - 若 SDN controller 一律依據 CM Sketch 論文的最壞情況公式 w = | e/ϵ | 靜態分配 Switch 的暫存器記憶體，在高度偏斜的實際網路中很浪費 SRAM 空間。
+    - 若 SDN controller 一律依據 CM Sketch 論文的最壞情況公式 $w = \lceil e/\epsilon \rceil$ 靜態分配 Switch 的暫存器記憶體，在高度偏斜的實際網路中很浪費 SRAM 空間。
     - 實驗設計：
         1. 除了合成 Zipf 分布，加入公開的真實網路封包資料集 (CAIDA, MAWI backbone traces)
             - 用 Mininet + iPerf 產生真實 Elephant/Mice 混流，量測不同偏斜度下的真實誤差
         2. 控制器動態記憶體縮放（Adaptive Sketch Sizing）：
             - controller 定期採樣 α
-            - 滿足相同（$\epsilon$）下，根據偏斜度動態下發配置，增減 switch 裡 sketch 的寬度 w
+            - 滿足相同（ϵ）下，根據偏斜度動態下發配置，增減 switch 裡 sketch 的寬度 w
             - 量化節省的 SRAM 比例與維持的 Heavy Hitter 偵測準確率。
 
 3. topo
