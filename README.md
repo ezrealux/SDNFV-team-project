@@ -32,11 +32,11 @@
             - sender（h1, h2）── s1 Ingress Ports（eth1, eth2）。
             - receviver（h3, h4）── s1 Egress Ports（eth3, eth4）
   ```
-                         c0 (估算 α 動態調整 w)
-                           │
-                           │ OpenFlow / P4Runtime
-                           │ (控制通道：採樣計數器 / 下發 SRAM 寬度 w)
-                           ▼
+                                    c0 (估算 α 動態調整 w)
+                                    │
+                                    │ OpenFlow / P4Runtime
+                                    │ (控制通道：採樣計數器 / 下發 SRAM 寬度 w)
+                                    ▼
   [ h1: Elephant Flows ] ──┐                 ┌──> [ h3: Receiver ]
                            │                 │
                            ├────> [ s1 ] ────┤
