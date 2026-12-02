@@ -31,6 +31,7 @@
         - Data Plane：
             - sender（h1, h2）── s1 Ingress Ports（eth1, eth2）。
             - receviver（h3, h4）── s1 Egress Ports（eth3, eth4）
+
         ```
                                         c0 (估算 α 動態調整 w)
                                         │
@@ -45,7 +46,7 @@
 3. project architecture
 
     ```
-    sdn-cm-sketch-project/
+    SDNFV-team-project/
     ├── README.md
     ├── requirements.txt
     ├── configs/
