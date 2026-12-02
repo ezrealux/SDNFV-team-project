@@ -13,7 +13,7 @@
             - 滿足相同（ϵ）下，根據偏斜度動態下發配置，增減 switch 裡 sketch 的寬度 w
             - 量化節省的 SRAM 比例與維持的 Heavy Hitter 偵測準確率。
 
-3. topo
+2. topo
 
     - node:
         - 1 台 SDN controller（c0）： 執行 Ryu（Python 撰寫）。
@@ -31,15 +31,46 @@
         - Data Plane：
             - sender（h1, h2）── s1 Ingress Ports（eth1, eth2）。
             - receviver（h3, h4）── s1 Egress Ports（eth3, eth4）
-  ```
-                                    c0 (估算 α 動態調整 w)
-                                    │
-                                    │ OpenFlow / P4Runtime
-                                    │ (控制通道：採樣計數器 / 下發 SRAM 寬度 w)
-                                    ▼
-  [ h1: Elephant Flows ] ──┐                 ┌──> [ h3: Receiver ]
-                           │                 │
-                           ├────> [ s1 ] ────┤
-  [ h2: Mice Flows ] ──────┘ [CM Sketch w×d] └──> [ h4: Receiver ]
-  ```
-4. 
+        ```
+                                        c0 (估算 α 動態調整 w)
+                                        │
+                                        │ OpenFlow / P4Runtime
+                                        │ (控制通道：採樣計數器 / 下發 SRAM 寬度 w)
+                                        ▼
+        [ h1: Elephant Flows ] ──┐                 ┌──> [ h3: Receiver ]
+                               │                 │
+                               ├────> [ s1 ] ────┤
+        [ h2: Mice Flows ] ──────┘ [CM Sketch w×d] └──> [ h4: Receiver ]
+        ```
+3. project architecture
+
+    ```
+    sdn-cm-sketch-project/
+    ├── README.md
+    ├── requirements.txt
+    ├── configs/
+    │   ...
+    ├── src/ 
+    │   ├── sketches/
+    │   │   ...
+    │   ├── traffic/                # flow generation
+    │   │   ├── __init__.py
+    │   │   ├── synthetic.py        # generate Uniform / Zipf / Pareto / Bimodal 5-tuple packet traffic flow
+    │   │   └── pcap_loader.py      # transfer real internet packet dataset PCAP trace (CAIDA / MAWI) traffic flow
+    │   ├── sdn/
+    │   │   ├── __init__.py
+    │   │   ├── topo.py             # Mininet topo (c0 + s1 + h1~h4)
+    │   │   ├── controller.py       # Ryu controller (sample traffic flow, evaluate α, dynamically adjust w)
+    │   │   └── switch_agent.py     # data plane agent ???
+    │   └── metrics/                # calculate metrics
+    │       ...
+    ├── experiments/
+    │   ...
+    ├── visualization/
+    │   ...
+    ├── results/                    # (recommend add it to .gitignore)
+    │   ├── csv/                    # raw record data
+    │   └── figures/                # PNG / PDF for report
+    └── tests/                      # unit test (確保基礎邏輯無誤)
+        └── test_cm_sketch.py       # 測試雜湊均勻性、單邊不低估保證 (a_hat >= a)
+    ```
