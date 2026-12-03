@@ -75,3 +75,17 @@
     └── tests/                      # unit test (確保基礎邏輯無誤)
         └── test_cm_sketch.py       # 測試雜湊均勻性、單邊不低估保證 (a_hat >= a)
     ```
+
+4. 開發環境
+
+    只需要 Docker 與 [just](https://github.com/casey/just)，Mininet / p4c / BMv2 / Python 套件都在容器內：
+
+    ```sh
+    just build    # 建立 image
+    just test     # 單元測試
+    just smoke    # BMv2 上的 CM Sketch 與 Python golden model 對照
+    just mn 4     # Mininet CLI（1 台 BMv2 switch + 4 台 host）
+    just shell    # 進入容器
+    ```
+
+    詳細說明見 [docs/dev-env.md](docs/dev-env.md)。

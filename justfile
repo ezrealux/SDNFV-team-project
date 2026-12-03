@@ -1,0 +1,41 @@
+# Count-Min Sketch × SDN 實驗環境（P4 / BMv2 + Mininet）
+# 需求：docker、just。所有工具都在容器內，host 不需要安裝 Mininet / p4c / BMv2 / Python 套件。
+
+image := "cms-sdn:dev"
+run := "docker run --rm --privileged --network none -e HOST_UID=$(id -u) -e HOST_GID=$(id -g) -v " + justfile_directory() + ":/work -w /work"
+
+# 列出所有指令
+default:
+    @just --list
+
+# 建立 docker image
+build:
+    docker build --network host -t {{image}} -f docker/Dockerfile .
+
+# 進入容器的互動 shell
+shell: build
+    {{run}} -it {{image}} bash
+
+# 編譯 p4/cms.p4 -> build/cms.json
+p4c: build
+    {{run}} {{image}} bash -c "mkdir -p build && p4c-bm2-ss --std p4-16 -o build/cms.json p4/cms.p4"
+
+# 執行 Python 單元測試
+test *ARGS: build
+    {{run}} {{image}} pytest -p no:cacheprovider -q tests {{ARGS}}
+
+# P4 smoke test：BMv2 register 與 Python golden model bit-exact、執行期改 w、兩種 hash
+smoke *ARGS: build
+    {{run}} {{image}} python3 tests/p4_smoke.py {{ARGS}}
+
+# 開 Mininet CLI（1 台 BMv2 switch + N 台 host）
+mn HOSTS="2": build
+    {{run}} -it {{image}} python3 -m sdn.topo --hosts {{HOSTS}}
+
+# 在容器內執行任意指令，例如：just run python3 -c 'import sketches'
+run *CMD: build
+    {{run}} {{image}} {{CMD}}
+
+# 刪除 image
+clean:
+    -docker rmi {{image}}
