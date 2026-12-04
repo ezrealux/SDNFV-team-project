@@ -1,5 +1,9 @@
 __pycache__/
 .pytest_cache/
-results/
+results/*
+!results/theorem1.html
+!results/figures/
+results/figures/*
+!results/figures/theorem1_*.png
 *.pdf
 build/

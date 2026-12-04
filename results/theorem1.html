@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Count-Min Theorem 1 重現</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single reading column (~68ch) — each figure is a "finding" block: claim → figure → how to read → what we see */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #17202b;
+  --ink-2: #4c5866;
+  --rule: #dde2e8;
+  --accent: #1f6fd1;      /* pairwise blue, matches the figures */
+  --accent-soft: #e6effb;
+  --ok: #157a3b;
+  --ok-soft: #e3f3e9;
+  --bad: #b3341f;
+  --bad-soft: #fbe9e5;
+  --warn: #8a5a00;
+  --warn-soft: #fbf1dc;
+  --code-bg: #eef1f5;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Noto Sans TC", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161c; --surface: #1a2029; --ink: #e8ecf1; --ink-2: #a2adba; --rule: #2c3440;
+    --accent: #5fa2f0; --accent-soft: #1b2a3f;
+    --ok: #5cc785; --ok-soft: #173024; --bad: #f08a76; --bad-soft: #3a1f1a; --warn: #e8b85c; --warn-soft: #352a14;
+    --code-bg: #232b36; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161c; --surface: #1a2029; --ink: #e8ecf1; --ink-2: #a2adba; --rule: #2c3440;
+  --accent: #5fa2f0; --accent-soft: #1b2a3f;
+  --ok: #5cc785; --ok-soft: #173024; --bad: #f08a76; --bad-soft: #3a1f1a; --warn: #e8b85c; --warn-soft: #352a14;
+  --code-bg: #232b36; color-scheme: dark;
+}
+
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.75;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2.5rem 4rem;
+}
+main { max-width: 52rem; margin: 0 auto; display: grid; gap: 3rem; }
+.prose { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.3; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); font-weight: 700; }
+h2 { font-size: 1.45rem; font-weight: 700; }
+h3 { font-size: 1.05rem; font-weight: 700; color: var(--ink-2); }
+p { margin: 0; }
+section { display: grid; gap: 1rem; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 1.1rem; color: var(--ink-2); }
+code, .mono { font-family: var(--font-mono); font-size: 0.9em; }
+code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+a { color: var(--accent); }
+
+.verdict {
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 10px;
+  padding: 1.25rem 1.4rem; display: grid; gap: 0.6rem;
+}
+.verdict strong { color: var(--ok); }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-weight: 500; color: var(--ink-2); font-size: 0.82rem; letter-spacing: 0.03em; white-space: nowrap; }
+td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.pill { display: inline-block; font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; padding: 0.1em 0.55em; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+
+figure { margin: 0; display: grid; gap: 0.5rem; }
+.plot { background: #ffffff; border: 1px solid var(--rule); border-radius: 10px; padding: 0.75rem; overflow-x: auto; }
+.plot img { display: block; width: 100%; height: auto; min-width: 640px; }
+.plot.narrow img { min-width: 0; max-width: 560px; margin: 0 auto; }
+figcaption { font-size: 0.85rem; color: var(--ink-2); }
+
+.read { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.read > div { min-width: 0; display: grid; gap: 0.35rem; align-content: start; }
+.read h3 { font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; font-family: var(--font-mono); font-weight: 500; }
+ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
+
+.formula { font-family: var(--font-mono); background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 0.9rem 1.1rem; overflow-x: auto; white-space: pre; font-size: 0.92rem; line-height: 1.7; }
+hr { border: 0; border-top: 1px solid var(--rule); margin: 0; }
+footer { font-size: 0.85rem; color: var(--ink-2); }
+</style>
+
+<main>
+  <header style="display:grid;gap:0.8rem">
+    <div class="eyebrow">SDNFV 期末專題 · 純 Python 模擬</div>
+    <h1>Count-Min Sketch Theorem 1 重現結果</h1>
+    <p class="lede prose">固定一份資料流，重複抽 2000 次 hash，檢查 Cormode &amp; Muthukrishnan (2005) Theorem 1 的每一個主張。這頁逐張解釋實驗的六張圖。</p>
+  </header>
+
+  <div class="verdict prose">
+    <p><strong>結論：pairwise hash 下，定理的五個主張全部成立。</strong>刻意構造的最壞情況資料，失敗率幾乎貼著 bound，說明 bound 不是空的；真實常見的 Zipf 流量則遠低於 bound，誤差和上界之間有很大的空間。</p>
+    <p>對照組顯示前提的重要性：salted CRC32 的各列不獨立，<code>x mod w</code> 加深 d 完全沒有用。</p>
+  </div>
+
+  <section>
+    <div class="eyebrow">背景</div>
+    <h2>定理說了什麼</h2>
+    <div class="formula">w = ⌈e/ε⌉ 欄，d = ⌈ln(1/δ)⌉ 列，h₁..h_d 取自 pairwise-independent family
+N = ‖a‖₁（總封包數），â_i = min_j count[j, h_j(i)]
+
+(1) â_i ≥ a_i                       一定成立
+(2) Pr[ â_i − a_i &gt; εN ] ≤ δ        機率是對「隨機抽 hash」而言</div>
+    <p class="prose">證明分三步：單列的期望高估量 E[X] ≤ N/w（pairwise 保證任兩個 key 碰撞機率 ≤ 1/w）；用 Markov 不等式得到單列超過 εN 的機率 ≤ 1/e；d 列互相獨立，所以全部失敗的機率 ≤ e<sup>−d</sup> ≤ δ。實驗把這三步和結論拆開，各自檢查。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>編號</th><th>主張</th><th>對應圖</th><th>pairwise</th></tr></thead>
+        <tbody>
+          <tr><td class="num">C1</td><td>â ≥ a，不會低估</td><td>—</td><td><span class="pill ok">成立 · 0 次低估</span></td></tr>
+          <tr><td class="num">C2</td><td>單列期望誤差 E[X] ≤ ‖a₋ᵢ‖₁ / w</td><td>F2</td><td><span class="pill ok">成立 · 比值 1.000 ± 0.003</span></td></tr>
+          <tr><td class="num">C3</td><td>單列失敗率 ≤ 1/e ≈ 0.368</td><td>F1 的 d = 1</td><td><span class="pill ok">成立 · 最高 0.31</span></td></tr>
+          <tr><td class="num">C4</td><td>d 列失敗率 ≤ e<sup>−d</sup> = δ</td><td>F1、F3、F4</td><td><span class="pill ok">成立 · 150 / 150 組</span></td></tr>
+          <tr><td class="num">C5</td><td>d 列互相獨立：失敗率 = 單列<sup>d</sup></td><td>F6</td><td><span class="pill ok">成立</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">實驗設定</div>
+    <h2>變了什麼、固定了什麼</h2>
+    <div class="tablewrap">
+      <table>
+        <tbody>
+          <tr><th>ε</th><td class="num">0.1, 0.05, 0.01, 0.005, 0.001 → w = 28, 55, 272, 544, 2719</td></tr>
+          <tr><th>d</th><td class="num">1 – 5，取 δ = e<sup>−d</sup>（0.368, 0.135, 0.050, 0.018, 0.0067）</td></tr>
+          <tr><th>資料分布</th><td>Uniform、Zipf s = 0.5 / 1.0 / 1.5 / 2.0、Adversarial</td></tr>
+          <tr><th>hash</th><td>pairwise <code>((ax+b) mod p) mod w</code>（主實驗）、salted CRC32、<code>x mod w</code>（對照組）</td></tr>
+          <tr><th>規模</th><td class="num">10⁴ 個 key、N = 10⁶、另 1000 個不在資料流中的 key、R = 2000 次 hash 抽樣</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose"><b>Adversarial 是怎麼來的：</b>放約 1/ε 個大流量 item，每個都剛好比 εN 大一點，其餘是 1000 個流量為 1 的小 item。小 item 只要在某一列和任何一個大 item 撞在一起，那一列就失敗，機率約為 (1/ε)·(1/w) ≈ 1/e，剛好是 Markov 不等式的等號附近。這組資料用來確認 bound 本身夠緊。</p>
+  </section>
+
+  <hr>
+
+  <section id="f1">
+    <div class="eyebrow">F1 · 主張 C4</div>
+    <h2>失敗率隨 d 指數下降，而且都在 bound 之下</h2>
+    <figure>
+      <div class="plot"><img src="figures/theorem1_F1_failure_vs_d.png" alt="五個 ε 各一張小圖，橫軸 d，縱軸失敗率（對數），所有分布的線都在虛線 e^-d 之下，Adversarial 最接近"></div>
+      <figcaption>pairwise hash。失敗次數為 0 的點不畫；點線是偵測下限 1/(R·Q) ≈ 4.5×10⁻⁸，也就是約 2200 萬次查詢中只失敗一次。</figcaption>
+    </figure>
+    <div class="read">
+      <div>
+        <h3>怎麼讀</h3>
+        <p>縱軸是對數。虛線是定理保證的上界 e<sup>−d</sup>。只要每條線都在虛線下方，C4 就成立；線在對數圖上是直線，代表失敗率隨 d 指數下降。</p>
+      </div>
+      <div>
+        <h3>看到什麼</h3>
+        <ul>
+          <li><b>Adversarial（綠色）</b>每張圖都緊貼虛線下方，大約是 0.31<sup>d</sup>。例如 ε = 0.01、d = 5 時為 2.6×10⁻³，bound 是 6.7×10⁻³。</li>
+          <li><b>Zipf</b> 比 bound 低好幾個數量級，下降也更陡。</li>
+          <li><b>Uniform 和 Zipf s = 0.5</b> 大多直接看不到：在 ε ≥ 0.01 時幾乎從不失敗。</li>
+        </ul>
+      </div>
+    </div>
+    <p class="prose"><b>為什麼 Uniform 最不容易失敗：</b>流量平均分散時，每一格累積的大約是 N/w ≈ (ε/e)·N，只有門檻 εN 的 37% 左右，要超過門檻得在同一格撞進非常多 item。真正危險的是「幾個剛好卡在門檻附近的大 item」，這正是 Adversarial 的構造。</p>
+  </section>
+
+  <section id="f2">
+    <div class="eyebrow">F2 · 主張 C2</div>
+    <h2>單列期望誤差剛好等於理論值</h2>
+    <figure>
+      <div class="plot"><img src="figures/theorem1_F2_expectation.png" alt="三張小圖，pairwise 與 CRC32 的點都落在 1.0 附近，x mod w 的點分散在 0.9 到 1.7 之間"></div>
+      <figcaption>縱軸：實測 E[X] 除以理論值 ‖a₋ᵢ‖₁/w；誤差棒是 95% 信賴區間（以「列」為獨立樣本）。三張圖的縱軸範圍不同。</figcaption>
+    </figure>
+    <div class="read">
+      <div>
+        <h3>怎麼讀</h3>
+        <p>定理只要求比值 ≤ 1。pairwise 的碰撞機率幾乎正好是 1/w，所以理論上比值應該<b>剛好等於 1</b>，而不是小於 1。</p>
+      </div>
+      <div>
+        <h3>看到什麼</h3>
+        <ul>
+          <li><b>pairwise</b>：30 組設定全部落在 1.000 ± 0.003。</li>
+          <li><b>salted CRC32</b>：平均來說也接近 1，單列層面看不出問題。</li>
+          <li><b><code>x mod w</code></b>：沒有隨機性，比值由資料剛好怎麼分佈決定，Zipf s = 2.0、ε = 0.001 時高達 1.69。</li>
+        </ul>
+      </div>
+    </div>
+    <p class="prose"><b>關於「通過」的判定：</b>因為理論值取等號，同時檢定 30 組時，以 95% 信賴水準本來就會有一、兩組的下界剛好略高於 1（第一次跑出現一組 1.0026，下界 1.0002）。所以通過與否改用 Bonferroni 校正後的門檻（z ≈ 3.8）判定。</p>
+  </section>
+
+  <section id="f3">
+    <div class="eyebrow">F3 · 誤差的完整分布</div>
+    <h2>大部分查詢的誤差遠小於 εN</h2>
+    <figure>
+      <div class="plot narrow"><img src="figures/theorem1_F3_error_cdf.png" alt="累積分布圖，橫軸是誤差除以 εN（對數），各分布的曲線都在 x = 1 之前到達 0.95 以上"></div>
+      <figcaption>pairwise、ε = 0.01、d = 3（δ ≈ 0.05）。橫軸是 (â − a)/(εN)，由 240 格對數直方圖累積，解析度約 6%。</figcaption>
+    </figure>
+    <div class="read">
+      <div>
+        <h3>怎麼讀</h3>
+        <p>每條曲線是「誤差小於 x 的查詢比例」。垂直虛線 x = 1 是定理的誤差門檻 εN，水平點線是 1 − δ = 0.95。定理要求每條曲線在 x = 1 時至少到 0.95。</p>
+      </div>
+      <div>
+        <h3>看到什麼</h3>
+        <ul>
+          <li>Uniform、Zipf s = 0.5 的誤差集中在 0.2–0.4 εN，很穩定，從不越過門檻。</li>
+          <li>分布越偏斜，曲線越往左：Zipf s = 2.0 的一半查詢誤差不到 0.001 εN。</li>
+          <li>Adversarial 呈階梯狀：大部分查詢只撞到小 item，誤差很小；約 2.8% 撞到大 item，直接跳過門檻。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="f4">
+    <div class="eyebrow">F4 · 誤差和 ε 的關係</div>
+    <h2>誤差和 ε 成正比，偏斜越大越遠離上界</h2>
+    <figure>
+      <div class="plot narrow"><img src="figures/theorem1_F4_error_vs_eps.png" alt="對數對數圖，橫軸 ε，縱軸 95% 分位誤差除以 N，所有線都在 y = ε 虛線之下並大致平行"></div>
+      <figcaption>pairwise、d = 3。縱軸是誤差的 1 − δ 分位數（除以 N）；定理保證它 ≤ ε（虛線）。</figcaption>
+    </figure>
+    <div class="read">
+      <div>
+        <h3>怎麼讀</h3>
+        <p>兩軸都是對數，和虛線平行代表誤差與 ε 成正比，也就是和 1/w 成正比。線和虛線的垂直距離，就是實際誤差比上界小了幾倍。</p>
+      </div>
+      <div>
+        <h3>看到什麼</h3>
+        <ul>
+          <li>Uniform：誤差約 0.4·ε，平行於上界，差距固定。</li>
+          <li>Zipf s = 1.5、2.0：比上界小 1–3 個數量級，而且 ε 越小差距越大（斜率比虛線陡）。</li>
+        </ul>
+      </div>
+    </div>
+    <p class="prose"><b>和專題的關係：</b>同樣要求「誤差 ≤ εN」，偏斜的流量其實不需要 ⌈e/ε⌉ 那麼寬的 sketch。這段差距就是之後依 α 動態縮小 w、省下 SRAM 的空間。</p>
+  </section>
+
+  <section id="f6">
+    <div class="eyebrow">F6 · 主張 C5</div>
+    <h2>pairwise 的各列互相獨立，CRC32 不是</h2>
+    <figure>
+      <div class="plot narrow"><img src="figures/theorem1_F6_independence.png" alt="散佈圖，pairwise 的藍點沿 y = x 線分布，CRC32 的橘點有許多落在線的上方"></div>
+      <figcaption>每個點是一組（分布、ε、d ≥ 2）。橫軸是用單列失敗率算出的預測值（單列<sup>d</sup>），縱軸是實測的 d 列失敗率。<code>x mod w</code> 沒有畫，因為它的 d 列完全一樣。</figcaption>
+    </figure>
+    <div class="read">
+      <div>
+        <h3>怎麼讀</h3>
+        <p>如果 d 列真的互相獨立，「全部失敗」的機率就等於單列機率的 d 次方，點應該落在 y = x 上。落在線上方，代表某一列失敗時其他列也容易一起失敗。</p>
+      </div>
+      <div>
+        <h3>看到什麼</h3>
+        <ul>
+          <li><b>pairwise</b>：藍點貼著 y = x。左下方幾個藍點平躺在一條水平線上，那是偵測下限（只觀察到 1 次失敗），不是偏離。</li>
+          <li><b>salted CRC32</b>：許多橘點在線上方，最多高出好幾個數量級。</li>
+        </ul>
+      </div>
+    </div>
+    <p class="prose"><b>原因：</b>CRC 是 GF(2) 上的線性函數，<code>crc(seed‖x) ⊕ crc(seed‖y)</code> 和 seed 無關。換不同的 seed，同一對 key 的「差」不變，所以一列撞在一起時，其他列也傾向撞在一起。這裡 w = 272 不是 2 的次方，所以不是完全相關；若 w 是 2 的次方，碰撞會在所有列同時發生，d 列退化成 1 列（單元測試已記錄）。</p>
+  </section>
+
+  <section id="f5">
+    <div class="eyebrow">F5 · 對照組</div>
+    <h2>hash 不符合前提時，加深 d 的效果打折甚至消失</h2>
+    <figure>
+      <div class="plot"><img src="figures/theorem1_F5_hash_families.png" alt="三張小圖，pairwise 線最陡，CRC32 下降較緩，x mod w 是一條水平線"></div>
+      <figcaption>ε = 0.01，三種資料分布，比較三種 hash 的失敗率 vs d。</figcaption>
+    </figure>
+    <div class="read">
+      <div>
+        <h3>看到什麼</h3>
+        <ul>
+          <li><b>pairwise</b>：下降最陡。</li>
+          <li><b>salted CRC32</b>：仍在 bound 內，但下降較慢。Zipf s = 2.0、d = 5 時失敗率 3×10⁻⁵，pairwise 是 0。</li>
+          <li><b><code>x mod w</code></b>：水平線，加再多列也一樣。150 組設定中有 57 組違反 C4，Adversarial 在 d ≥ 2 時全部違反。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>對 P4 實作的意義</h3>
+        <p>交換器上常用 CRC 當 hash，因為硬體便宜。這組結果說明：用 CRC 時，加深 d 的效果比定理預期差，實驗主體應該用 pairwise，CRC 作為對照。現有的 <code>p4/cms.p4</code> 兩種都支援。</p>
+      </div>
+    </div>
+  </section>
+
+  <hr>
+
+  <section>
+    <div class="eyebrow">注意事項</div>
+    <h2>解讀時要記得的限制</h2>
+    <ul class="prose">
+      <li><b>機率是對 hash 而言。</b>資料流固定，每次重抽 hash 才算一次獨立的 trial。同一個 trial 的不同查詢共用 hash、彼此不獨立，所以信賴區間以 trial 或列為單位計算。</li>
+      <li><b>偵測下限。</b>每組設定約 2200 萬次查詢，失敗率低於 ~10⁻⁷ 時量不到；圖上「沒有點」代表 0 次失敗，不代表機率為 0。</li>
+      <li><b>分位數有 6% 解析度。</b>F3、F4 的分位數由直方圖取 bin 上界，是保守估計。</li>
+      <li><b>key 是 IPv4 位址。</b>與 P4 實作一致；資料流用 (key, count) 彙總後一次更新，單元測試已確認與逐封包更新結果相同。</li>
+    </ul>
+  </section>
+
+  <footer>
+    重現指令：<code>just exp-theorem1</code>（約 1 分鐘）、<code>just plot-theorem1</code>。設計與完整數字見 <code>docs/theorem1-design.md</code>。seed 20051，R = 2000。
+  </footer>
+</main>

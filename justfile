@@ -28,6 +28,14 @@ test *ARGS: build
 smoke *ARGS: build
     {{run}} {{image}} python3 tests/p4_smoke.py {{ARGS}}
 
+# 重現 Theorem 1（純 Python 模擬）-> results/csv/theorem1*.csv；加 --quick 為 R = 200
+exp-theorem1 *ARGS: build
+    {{run}} {{image}} python3 experiments/theorem1.py {{ARGS}}
+
+# 畫 Theorem 1 的圖 -> results/figures/theorem1_F*.png
+plot-theorem1 *ARGS: build
+    {{run}} {{image}} python3 visualization/theorem1.py {{ARGS}}
+
 # 開 Mininet CLI（1 台 BMv2 switch + N 台 host）
 mn HOSTS="2": build
     {{run}} -it {{image}} python3 -m sdn.topo --hosts {{HOSTS}}
