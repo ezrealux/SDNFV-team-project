@@ -93,7 +93,10 @@ def f2_expectation(df, out):
         sub = one[one.family == fam]
         x = np.arange(len(eps_list))
         for k, (dist, (c, m, lab)) in enumerate(DIST_STYLE.items()):
-            s = sub[sub.dist == dist].set_index("eps").loc[eps_list]
+            s = sub[sub.dist == dist].set_index("eps")
+            if not set(eps_list) <= set(s.index):
+                continue  # 子集實驗（例如只跑 adversarial）沒有的分佈就略過
+            s = s.loc[eps_list]
             xs = x + (k - 2.5) * 0.12
             ax.errorbar(xs, s.c2_mean_ratio, yerr=[s.c2_mean_ratio - s.c2_ci_lo, s.c2_ci_hi - s.c2_mean_ratio],
                         fmt=m, color=c, ms=5, lw=1, capsize=2, label=lab)
@@ -156,8 +159,10 @@ def f5_families(df, eps, out):
     """三種 hash family 的失敗率 vs d。"""
     dists = ["adversarial", "zipf1.0", "zipf2.0"]
     sub = df[df.eps == eps]
+    dists = [x for x in dists if x in sub.dist.unique()]
     fig, axes = plt.subplots(1, len(dists), figsize=(3.6 * len(dists), 3.2), sharey=True)
     floor = 1 / (sub.R.iloc[0] * sub.Q.max())
+    axes = np.atleast_1d(axes)
     for ax, dist in zip(axes, dists):
         s0 = sub[sub.dist == dist]
         ds = sorted(s0.d.unique())

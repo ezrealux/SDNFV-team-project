@@ -20,10 +20,30 @@ just smoke                 # P4 smoke test（Mininet + BMv2 實際送封包）
 just smoke --pps 5000      # 調整送封包速率
 just p4c                   # 只編譯 p4/cms.p4 -> build/cms.json
 just mn 4                  # Mininet CLI（1 台 BMv2 switch + 4 台 host）
+just exp-theorem1 -R 500   # 重現 Theorem 1（純 Python 模擬）
+just exp-theorem1-p4 -R 500  # 讓資料流經過 BMv2 的 sketch 重現 Theorem 1（預設約 6 小時）
 just shell                 # 容器內互動 shell
 ```
 
 沒有 just 時，可直接執行 justfile 中對應的 `docker build` / `docker run` 指令（`just --dry-run <recipe>` 會印出來）。
+
+## 在交換器上重現 Theorem 1
+
+`experiments/theorem1_p4.py` 和純 Python 版（`experiments/theorem1.py`）用同一份資料集、同樣的 seed 與取樣順序、同一個統計程式；
+差別只在計數來自 BMv2 暫存器。每次送包都會檢查 `total` 暫存器等於送出數、暫存器與 Python golden model 逐位元相同，不符就降速重跑。
+因此相同參數下，兩邊的 `theorem1.csv` 應該完全相同：
+
+```sh
+just exp-theorem1-p4 -R 4 --eps 0.1 --pps 300 --out results/csv_p4_test
+just run python3 experiments/theorem1.py -R 4 --d-max 4 --families pairwise crc32_salted --dists adversarial \
+    --eps 0.1 --n-items 2000 --n-total 20000 --adv-light 100 --out results/csv_py_test
+diff results/csv_py_test/theorem1.csv results/csv_p4_test/theorem1.csv
+```
+
+- 預設：pairwise 與 crc32_salted × adversarial × ε = 0.01，n = 2000、N ≈ 2×10⁴、d = 4（一次送包用滿 8 列，得到 2 個 trial）、R = 500 個 trial。
+- 速率：BMv2 是軟體交換器，本機實測 500 pps 以下不丟包，1000 起隨機丟包（`just smoke` 預設的 2000 pps 在本機會失敗，可用 `--pps 500`）。每次送包另有約 5 秒的設定與讀取開銷。
+- 輸出在 `results/csv_p4/`（格式同 Python 版，可用 `visualization/theorem1.py --csv results/csv_p4` 讀取），原始 X 存在 `raw/`，中斷後以同樣的指令重跑會從中斷處續跑。
+- 規模縮小後統計力較弱：C1–C3 仍可檢驗，C4、C5 只能說「沒有發現違反」；主要的統計結論仍由 R = 2000 的 Python 版承擔。
 
 ## 結構
 

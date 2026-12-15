@@ -32,6 +32,10 @@ smoke *ARGS: build
 exp-theorem1 *ARGS: build
     {{run}} {{image}} python3 experiments/theorem1.py {{ARGS}}
 
+# 在 BMv2 交換器上重現 Theorem 1（耗時：預設約 6 小時）-> results/csv_p4/；-R 為 trial 數，見 docs/dev-env.md
+exp-theorem1-p4 *ARGS: build
+    {{run}} {{image}} python3 experiments/theorem1_p4.py {{ARGS}}
+
 # 畫 Theorem 1 的圖 -> results/figures/theorem1_F*.png
 plot-theorem1 *ARGS: build
     {{run}} {{image}} python3 visualization/theorem1.py {{ARGS}}
