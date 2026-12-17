@@ -1,0 +1,3 @@
+family,dist,eps,N,Q,w,d,passes,trials,retries,start_pps,min_pps,final_pps,seconds_this_run
+pairwise,adversarial,0.01,3980,1119,272,4,500,1000,0,8000,8000,8000,598
+crc32_salted,adversarial,0.01,3980,1119,272,4,500,1000,0,8000,8000,8000,598
