@@ -17,11 +17,11 @@
 just build                 # 建立 image
 just test                  # Python 單元測試
 just smoke                 # P4 smoke test（Mininet + BMv2 實際送封包）
-just smoke --pps 500       # 調整送封包速率（預設 2000，見「速率」說明）
+just smoke --pps 5000      # 調整送封包速率（預設 2000，見「BMv2 吞吐量」）
 just p4c                   # 只編譯 p4/cms.p4 -> build/cms.json
 just mn 4                  # Mininet CLI（1 台 BMv2 switch + 4 台 host）
 just exp-theorem1 -R 500   # 重現 Theorem 1（純 Python 模擬）
-just exp-theorem1-p4 -R 500  # 讓資料流經過 BMv2 的 sketch 重現 Theorem 1（每組約 2–4 小時，見下節）
+just exp-theorem1-p4 -R 500  # 讓資料流經過 BMv2 的 sketch 重現 Theorem 1（耗時見下節）
 just shell                 # 容器內互動 shell
 ```
 
@@ -41,8 +41,8 @@ diff results/csv_py_test/theorem1.csv results/csv_p4_test/theorem1.csv
 ```
 
 - 預設：pairwise 與 crc32_salted × adversarial × ε = 0.01，n = 2000、N ≈ 2×10⁴、d = 4（一次送包用滿 8 列，得到 2 個 trial）、R = 500 個 trial。
-  實際報告（`docs/theorem-p4-design.md`）改用 `--adv-light 20`（N = 3980）、R = 1000、`--pps 500`、輸出 `results/csv_p4_n4000`。
-- 速率：見下方「BMv2 吞吐量」。實驗預設從 500 pps 起跑，失敗會重試、必要時降速。每次送包的送包時間約 8 秒（N = 3980、500 pps），另有約 4 秒的設定與讀取開銷，典型一次約 12 秒。
+  實際報告（`docs/theorem-p4-design.md`）的執行 A 用 `--adv-light 20`（N = 3980）、R = 1000、`--pps 8000`、輸出 `results/csv_p4_n4000`；執行 B、C 見該文件。
+- 速率：見下方「BMv2 吞吐量」。`--pps` 是起始速率（預設 500，保守值），失敗會重試、必要時降速。8000 pps 時，每次送包的送包時間為 N / 8000 秒（N = 3980 約 0.5 秒），另有約 0.7 秒的設定與讀取開銷，實測 N = 3980 約 1.2 秒、N ≈ 20000 約 3.2 秒。
 - 輸出在 `results/csv_p4/`（格式同 Python 版，可用 `visualization/theorem1.py --csv results/csv_p4` 讀取），原始 X 存在 `raw/`，中斷後以同樣的指令重跑會從中斷處續跑。
 - 規模縮小後統計力較弱：C1–C3 仍可檢驗，C4、C5 只能說「沒有發現違反」；主要的統計結論仍由 R = 2000 的 Python 版承擔。
 
@@ -85,10 +85,10 @@ diff results/csv_py_test/theorem1.csv results/csv_p4_test/theorem1.csv
 
 - 兩種 hash、bytes 計數、執行期改變 (w, d) = (272, 5) → (1000, 3) → (64, 8)：BMv2 register 與 Python golden model **逐 bit 一致**，point query 不低估。
 - BMv2 `HashAlgorithm.crc32` 與 zlib CRC-32 相同（對 `seed ‖ srcAddr` 的 8 bytes big-endian）。
-- **BMv2 吞吐量**：BMv2 是單一軟體行程，能承受的速率依機器而定，不同機器的量測結果差很多：
+- **BMv2 吞吐量**：BMv2 是單一軟體行程，能承受的速率依機器而定：
   - 原作者的機器（量測方法與次數未記錄）：送端 ≤ 5000 pps 不掉包；10000 pps 開始掉；不限速時 switch 只收到 3–6%。
-  - 2025-12 的開發機（2 顆 CPU 的虛擬機，同時有其他容器在跑）：N ≈ 4000 的連續送包，500 pps 為 0/5 失敗，1000 pps 為 2/5，2000 pps 以上全失敗；`just smoke` 預設的 2000 pps 為 0/12 通過，300 與 500 pps 為 12/12。連續突發在約 25 個封包內不掉包，50 個以上開始掉。
-  - 所以不要假設 `just smoke` 預設的 2000 pps 在別台機器可用；先用 `--pps 500` 試，再往上加。
+  - 實驗用的機器（原生 Ubuntu，Docker 回報 24 個 CPU，`just smoke --packets 4000`）：500 至 5000 pps 各 5/5 通過，5000、8000、12000 pps 各 3/3 通過，不限速（`--pps 0`）3/3 失敗。細節見 `docs/theorem-p4-design.md` §3.3。
+  - 換機器時先用較低的 `--pps` 試，再往上加。
   - 實驗流量（含 iperf3）務必限速，ground truth 以 switch 的 `total` register 為準。送包端預設在被卡住後不補送（`src/traffic/send_packets.py` 的 `pacing`），避免突發。
 
 ## 注意：salted CRC32 不是 pairwise independent
