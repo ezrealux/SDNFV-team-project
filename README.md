@@ -28,6 +28,7 @@
             - 定期向 s1 採樣（Sampling）或讀取計數器狀態。
             - 估算當前流量分布的偏斜度（Skewness α）。
             - 動態計算並下發新的 Sketch 寬度參數 w（模擬調整 SRAM 配置）。
+            - 實作備註：資料平面是 P4/BMv2，register 只能經 thrift 控制，Ryu（OpenFlow）管不到，所以 controller 是純 Python（`src/sdn/controller.py`），設計與結果見 [docs/exp2-design.md](docs/exp2-design.md)。
         - Data Plane：
             - sender（h1, h2）── s1 Ingress Ports（eth1, eth2）。
             - receviver（h3, h4）── s1 Egress Ports（eth3, eth4）

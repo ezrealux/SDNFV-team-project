@@ -30,6 +30,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
 from metrics import ErrorHHAccumulator, row_errors  # noqa: E402
+from metrics.epoch import absent_keys  # noqa: E402,F401  1b、實驗 2 也從這裡取用
 from sketches import FAMILIES  # noqa: E402
 from traffic.pcap_loader import load_src_ips, split_windows  # noqa: E402
 from traffic.synthetic import random_keys, zipf_counts  # noqa: E402
@@ -38,21 +39,6 @@ EPS = [0.1, 0.05, 0.01, 0.005]
 PHIS = [0.01, 0.005]
 D = 4
 N_ABSENT = 1000
-
-
-def absent_keys(present: np.ndarray, n: int, rng: np.random.Generator) -> np.ndarray:
-    """n 個不在 present 內的隨機 uint32 key（誤報 query）。"""
-    seen = set(present.tolist())
-    out: list[int] = []
-    while len(out) < n:
-        for x in rng.integers(1, 1 << 32, size=2 * n):
-            x = int(x)
-            if x not in seen:
-                seen.add(x)
-                out.append(x)
-                if len(out) == n:
-                    break
-    return np.asarray(out, dtype=np.uint64)
 
 
 def zipf_dataset(s: float, n_items: int, n_total: int, seed: int) -> tuple[np.ndarray, np.ndarray]:

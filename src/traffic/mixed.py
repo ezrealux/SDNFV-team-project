@@ -97,3 +97,13 @@ def truth_from_captures(paths: list[str | Path]) -> tuple[np.ndarray, np.ndarray
     if not streams:
         return np.zeros(0, dtype=np.uint64), np.zeros(0, dtype=np.int64)
     return counts_from_stream(np.concatenate(streams))
+
+
+def plan_truth(plan: TrafficPlan) -> tuple[np.ndarray, np.ndarray]:
+    """由規劃還原「應該送出」的 (keys, counts)；Elephant 以標稱速率 × 時間計。
+    離線（不經網路）產生與 1b/2b 相同分布的 epoch，不含 iperf3 控制封包。"""
+    c = {ip_to_int(ip): n for ip, n in plan.mice}
+    for e in plan.elephants:
+        c[ip_to_int(e["ip"])] = e["pps"] * plan.duration
+    keys = np.array(sorted(c), dtype=np.uint64)
+    return keys, np.array([c[int(k)] for k in keys], dtype=np.int64)

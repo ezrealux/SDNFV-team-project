@@ -71,3 +71,19 @@ run *CMD: build
 # 刪除 image
 clean:
     -docker rmi {{image}}
+
+# 實驗 2a：Adaptive Sketch Sizing 離線閉環模擬 -> results/csv_exp2/；例：just exp2 --sequence zipf mixed --eps 0.01
+exp2 *ARGS: build
+    {{run}} {{image}} python3 experiments/exp2_offline.py {{ARGS}}
+
+# 實驗 2c：adaptive sizing 的敏感度掃描（safety / 取樣率 / hold / α margin / epoch 長度）-> results/csv_exp2/sweep.csv
+exp2-sweep *ARGS: build
+    {{run}} {{image}} python3 experiments/exp2_sweep.py {{ARGS}}
+
+# 實驗 2b：adaptive sizing 的 Mininet + BMv2 閉環（需要 root，在容器內執行）；--dry-run 只列出規劃
+exp2-mn *ARGS: build
+    {{run}} {{image}} python3 experiments/exp2_mininet.py {{ARGS}}
+
+# 畫實驗 2 的圖 -> results/figures_exp2/（--mn-dir results/csv_exp2_mn 可疊上 2b 的實測）
+plot-exp2 *ARGS: build
+    {{run}} {{image}} python3 visualization/exp2.py {{ARGS}}
