@@ -40,6 +40,14 @@ exp-theorem1-p4 *ARGS: build
 plot-theorem1 *ARGS: build
     {{run}} {{image}} python3 visualization/theorem1.py {{ARGS}}
 
+# 實驗 1a：真實誤差 vs 偏斜度 α（--zipf / --pcap）-> results/csv_exp1/exp1.csv；例：just exp1 --quick --zipf 0.5 1.0 2.0
+exp1 *ARGS: build
+    {{run}} {{image}} python3 experiments/exp1_real_error.py {{ARGS}}
+
+# 畫實驗 1a 的圖 -> results/figures_exp1/
+plot-exp1 *ARGS: build
+    {{run}} {{image}} python3 visualization/exp1.py {{ARGS}}
+
 # 開 Mininet CLI（1 台 BMv2 switch + N 台 host）
 mn HOSTS="2": build
     {{run}} -it {{image}} python3 -m sdn.topo --hosts {{HOSTS}}
