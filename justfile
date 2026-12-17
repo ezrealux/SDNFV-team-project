@@ -40,6 +40,10 @@ exp-theorem1-p4 *ARGS: build
 plot-theorem1 *ARGS: build
     {{run}} {{image}} python3 visualization/theorem1.py {{ARGS}}
 
+# 下載 MAWI 每日 trace 的前 N 個封包 -> data/mawi_F_<日期>.pcap（在主機執行，需要網路）；例：just fetch-mawi 20240115 -n 1000000
+fetch-mawi *ARGS:
+    python3 scripts/fetch_mawi.py {{ARGS}}
+
 # 實驗 1a：真實誤差 vs 偏斜度 α（--zipf / --pcap）-> results/csv_exp1/exp1.csv；例：just exp1 --quick --zipf 0.5 1.0 2.0
 exp1 *ARGS: build
     {{run}} {{image}} python3 experiments/exp1_real_error.py {{ARGS}}

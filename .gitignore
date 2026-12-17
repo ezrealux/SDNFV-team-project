@@ -7,3 +7,4 @@ results/figures/*
 !results/figures/theorem1_*.png
 *.pdf
 build/
+data/

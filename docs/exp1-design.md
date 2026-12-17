@@ -26,8 +26,9 @@
 ## 執行
 
 ```sh
+just fetch-mawi 20240115 -n 2000000                                 # 主機執行；只下載前 200 萬個封包 -> data/mawi_F_20240115.pcap
 just exp1 --quick --zipf 0.0 0.5 1.0 1.5 2.0                       # 合成資料，R = 20
-just exp1 --pcap data/mawi.pcap.gz --window-packets 100000 --zipf 0.5 1.0 1.5 2.0   # 加上真實 trace
+just exp1 --pcap data/mawi_F_20240115.pcap --window-packets 100000 --zipf 0.5 1.0 1.5 2.0   # 加上真實 trace
 just plot-exp1
 ```
 
