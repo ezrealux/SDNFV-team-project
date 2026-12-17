@@ -1,7 +1,7 @@
 # 實驗 1a：真實誤差 vs 流量偏斜度 α（純 Python）
 
 對應 README「實驗設計」第 1 項的離線部分。問題：Theorem 1 的最壞情況寬度 w = ⌈e/ε⌉，在不同偏斜度的流量上實際有多寬鬆？
-這是實驗 2（adaptive sizing）能省多少 SRAM 的上限依據。1b（Mininet + iPerf + BMv2）尚未實作。
+這是實驗 2（adaptive sizing）能省多少 SRAM 的上限依據。1b（Mininet + iPerf + BMv2）與 1c（彙整）的程式已寫好，見最後兩節；**1b 尚未在 Mininet 上實際執行過**。
 
 ## 做法
 
@@ -65,3 +65,49 @@ just plot-exp1
 - MAWI 位址已匿名化，且是跨太平洋骨幹線的單一方向混合流量，不代表資料中心或一般校園網路。
 - 相同 ε 下 d 固定為 4，沒有掃 d。
 - α 的 Zipf 假設對真實 trace 未必成立；解讀時搭配 `top10_share`。
+
+## 1b：Mininet + iperf3 + BMv2
+
+**程式已完成，但沒有在真實的 Mininet / BMv2 / iperf3 上跑過。** 離線可測的部分（流量規劃、統計、重試、續跑、1c 比對）
+由 `tests/test_exp1_mininet.py` 用 FakeBench（以 Python golden model 充當交換器）驗證；與系統實際互動的部分
+（`src/sdn/exp1_bench.py`：tcpdump 擷取、iperf3 啟動、別名位址、ARP）只做過語法檢查。第一次執行請先 `--passes 1`、單一情境。
+
+**拓樸與流量：** h1 → s1(cms.p4) → h3 放 Elephant，h2 → s1 → h4 放 Mice。因為 sketch 的 key 是 srcIP，
+一條 iperf3 流只會是一個 key，所以 h1 加 k 個別名位址 `10.0.1.1..k`，每個別名各跑一條 `iperf3 -u -B <別名>` 的限速 UDP 流（1000 bytes 大封包）；
+Mice 由 h2 用 scapy 偽造約 2000 個 srcIP、依 Zipf 分配封包數。偏斜度由「Elephant 佔比、Elephant 數、Mice 的 Zipf 指數」控制
+（`traffic/mixed.py` 的 `SCENARIOS`，從全 Mice uniform 到 90% 由 4 條 Elephant 主導共 6 種）；α 是事後由 ground truth 估計，不是設定值。
+
+**ground truth：** 在 s1 的四個 ingress 介面各開一個 `tcpdump -Q in`，合併後按 srcIP 計數（含 iperf3 控制連線與回程封包，它們也會進 sketch）。
+不信任送端計數。守門檢查，任一不過該次送包作廢並重試：擷取無遺失、擷取封包數 == `total` register、register == Python golden model 逐位元相同。
+連續失敗 2 次降速 20%（N 不變、時間拉長）；實際速率保證不高於要求的速率（時間無條件進位）。
+
+**統計：** 與 1a 共用 `metrics.ErrorHHAccumulator`，輸出欄位相同（`source` 以 `mn_` 開頭，另有 `passes`、`retries`、`final_pps` 等）。
+每次送包同時啟用 8 列，d = 4 時得 2 個獨立 trial；每次送包重抽 hash。一次送包只能用一個 w，所以一個 (情境, ε) 要各自送包；
+其他 ε 可由 1c 在同一份 ground truth 上離線重播，不必再送包。
+
+```sh
+just exp1-mn --dry-run                          # 列出流量規劃與預估時間，不需要 Mininet
+just exp1-mn --passes 1 --scenarios e50_k2      # 第一次：單一情境、單次送包
+just exp1-mn --passes 10                        # 6 情境 × ε=0.01 × 10 次，約 0.4 小時（預設 3000 pps、N = 30000）
+```
+
+注意事項：
+- **Docker image 要重新建置**：`docker/Dockerfile` 新增了 iperf3（原本沒有），執行 `just build`。
+- 速率上限 `--max-pps 8000` 是前一輪在另一台機器上量到的 BMv2 吞吐量，換機器要先重量（見 `docs/dev-env.md`）；預設起始 3000 pps 較保守。
+- iperf3 UDP 的送出節奏可能有突發，BMv2 可能因此丟包；守門檢查會發現並重試，但若 `retries` 很高要降低 `--pps`。
+- 中斷後以同一個 `--out` 重跑即續跑：已完成的送包由 `raw/` 的 ground truth 重播，不再送包；參數不同時拒絕續跑。
+
+## 1c：彙整與交叉驗證
+
+```sh
+just exp1-compare      # 讀 results/csv_exp1/exp1.csv（1a）與 results/csv_exp1_mn/（1b）
+just plot-exp1         # 自動讀合併後的 exp1_all.csv，1a 圓點／方塊、1b 三角形畫在同一張圖
+```
+
+1. **交叉驗證**：把 1b 每次送包的 ground truth 在離線模擬重播（預設每次 R = 200 次 hash 抽樣，遠多於交換器上的 trial 數），
+   比較交換器實測與模擬的 `slack_q99`、平均誤差、HH precision；比值落在 0.5–2 視為一致（trial 數有限、直方圖 bin 解析度約 6%）。
+   兩者差異只應來自 hash 抽樣的隨機性；若系統性偏離，代表交換器的 sketch 與模型不同（register 已逐位元對過 golden model，所以更可能是 ground truth 或丟包的問題）。
+2. **合併**：1a 與 1b 的列合併成 `exp1_all.csv`，輸出 `exp1_compare.csv` 與一個 Markdown 摘要表，結果貼回本文件。
+
+目前沒有 1b 的真實結果，所以本文件沒有 1b 的數字；上面的比對表格只在 FakeBench（交換器就是 golden model）上跑過，因此全部一致沒有任何意義，不可當作實驗結果。
+

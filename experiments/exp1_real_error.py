@@ -29,7 +29,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
-from metrics import HIST_EDGES, estimate_alpha, hist_quantile, row_errors, top_share  # noqa: E402
+from metrics import ErrorHHAccumulator, row_errors  # noqa: E402
 from sketches import FAMILIES  # noqa: E402
 from traffic.pcap_loader import load_src_ips, split_windows  # noqa: E402
 from traffic.synthetic import random_keys, zipf_counts  # noqa: E402
@@ -63,64 +63,29 @@ def zipf_dataset(s: float, n_items: int, n_total: int, seed: int) -> tuple[np.nd
     return keys[nz], counts[nz]
 
 
-def measure(keys: np.ndarray, counts: np.ndarray, eps: float, d: int, R: int, seed: tuple[int, ...],
-            phis: list[float], family: str = "pairwise", chunk: int = 20) -> dict:
-    """對一份資料集與一個 ε，回傳誤差與 HH 的統計列。keys/counts 只含資料流內的 key。"""
-    n_present = len(keys)
+def simulate_into(acc: ErrorHHAccumulator, keys: np.ndarray, counts: np.ndarray, eps: float, d: int, R: int,
+                  seed: tuple[int, ...], family: str = "pairwise", chunk: int = 20) -> None:
+    """把一份資料集（資料流內的 key）上 R 個模擬 trial 累積進 acc。1c 也用它在 1b 的 ground truth 上重播。"""
     rng = np.random.default_rng(np.random.SeedSequence(seed))
     q_keys = np.concatenate([keys, absent_keys(keys, N_ABSENT, rng)])
     q_counts = np.concatenate([counts, np.zeros(N_ABSENT, dtype=np.int64)])
-    N = int(counts.sum())
     w = math.ceil(math.e / eps)
     fam = FAMILIES[family]
-    thr = eps * N
-    present = np.arange(len(q_keys)) < n_present
-
-    hist = np.zeros(len(HIST_EDGES), dtype=np.int64)
-    err_sum, err_max, c1 = 0.0, 0, 0
-    rec: dict[float, list[float]] = {p: [] for p in phis}
-    prec_by: dict[float, list[float]] = {p: [] for p in phis}
-    n_true_hh = {p: int((counts >= p * N).sum()) for p in phis}
-
+    acc.begin_dataset(q_counts, len(keys))
     done = 0
     while done < R:
         T = min(chunk, R - done)
         X = row_errors([fam.sample(w, rng) for _ in range(T * d)], w, q_keys, q_counts).reshape(T, d, -1)
-        E = X.min(axis=1)  # (T, Q)：d 列取最小的高估量，各 trial 用互不重疊的列
-        c1 += int((E < 0).sum())
-        Ep = E[:, present]
-        err_sum += float(Ep.sum())
-        err_max = max(err_max, int(Ep.max()))
-        idx = np.searchsorted(HIST_EDGES, Ep.ravel() / thr, side="right") - 1
-        hist += np.bincount(idx, minlength=len(HIST_EDGES))
-        est = q_counts + E
-        for p in phis:
-            pred = est >= p * N
-            true = q_counts >= p * N
-            tp = (pred & true).sum(axis=1)
-            npred = pred.sum(axis=1)
-            ntrue = int(true.sum())
-            prec_by[p] += [t / n for t, n in zip(tp, npred) if n > 0]
-            if ntrue:
-                rec[p] += list(tp / ntrue)
+        acc.add_trials(X.min(axis=1))  # d 列取最小的高估量，各 trial 用互不重疊的列
         done += T
 
-    row = {
-        "eps": eps, "w": w, "d": d, "R": R, "N": N, "n_distinct": n_present,
-        "alpha": estimate_alpha(counts), "top10_share": top_share(counts, 10),
-        "c1_violations": c1,
-        "err_mean": err_sum / (R * n_present) / N,
-        "err_q50": hist_quantile(hist, 0.5) * eps,
-        "err_q90": hist_quantile(hist, 0.9) * eps,
-        "err_q99": hist_quantile(hist, 0.99) * eps,
-        "err_max": err_max / N,
-    }
-    row["slack_q99"] = row["err_q99"] / eps  # 99% 分位誤差佔 εN 的比例；< 1 代表實際誤差小於 bound
-    for p in phis:
-        row[f"hh_n_{p}"] = n_true_hh[p]
-        row[f"hh_prec_{p}"] = float(np.mean(prec_by[p])) if prec_by[p] else math.nan
-        row[f"hh_rec_{p}"] = float(np.mean(rec[p])) if rec[p] else math.nan
-    return row
+
+def measure(keys: np.ndarray, counts: np.ndarray, eps: float, d: int, R: int, seed: tuple[int, ...],
+            phis: list[float], family: str = "pairwise", chunk: int = 20) -> dict:
+    """對一份資料集與一個 ε，回傳誤差與 HH 的統計列。keys/counts 只含資料流內的 key。"""
+    acc = ErrorHHAccumulator(eps, phis)
+    simulate_into(acc, keys, counts, eps, d, R, seed, family, chunk)
+    return {"eps": eps, "w": math.ceil(math.e / eps), "d": d, "R": R} | acc.summary()
 
 
 def run_job(source: str, window: int, keys: np.ndarray, counts: np.ndarray, eps: float, d: int, R: int,

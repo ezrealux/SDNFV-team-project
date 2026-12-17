@@ -3,7 +3,8 @@
 F1  slack = (99% 分位誤差)/(εN) vs α，依 ε 分色；y = 1 是 Theorem 1 的 bound
 F2  Heavy Hitter precision vs α（φ = 第一個門檻），依 ε 分色
 F3  各資料點的 α 分布（真實 trace 落在哪個範圍）
-合成 Zipf 用圓點，真實 trace 用方塊。
+合成 Zipf 用圓點，真實 trace（1a）用方塊，Mininet + BMv2（1b，source 以 mn_ 開頭）用三角形。
+預設讀 exp1_all.csv（experiments/exp1_compare.py 合併 1a、1b 的結果）；沒有時讀 exp1.csv。
 """
 
 from __future__ import annotations
@@ -24,15 +25,18 @@ def scatter(ax, df, y, eps_list):
     cmap = plt.get_cmap("viridis")
     for i, eps in enumerate(eps_list):
         c = cmap(i / max(1, len(eps_list) - 1))
-        for synth, marker in ((True, "o"), (False, "s")):
-            sub = df[(df.eps == eps) & (df.source.str.startswith("zipf") == synth)]
+        kinds = {"o": df.source.str.startswith("zipf"), "^": df.source.str.startswith("mn_")}
+        kinds["s"] = ~(kinds["o"] | kinds["^"])
+        for marker, sel in kinds.items():
+            sub = df[(df.eps == eps) & sel]
             ax.scatter(sub.alpha, sub[y], color=c, marker=marker, s=28, alpha=0.8,
-                       label=f"ε={eps}" if synth else None)
+                       label=f"ε={eps}" if marker == "o" else None)
 
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--csv", type=Path, default=REPO / "results" / "csv_exp1" / "exp1.csv")
+    d = REPO / "results" / "csv_exp1"
+    ap.add_argument("--csv", type=Path, default=d / "exp1_all.csv" if (d / "exp1_all.csv").exists() else d / "exp1.csv")
     ap.add_argument("--out", type=Path, default=REPO / "results" / "figures_exp1")
     args = ap.parse_args(argv)
     df = pd.read_csv(args.csv)

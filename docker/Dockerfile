@@ -3,7 +3,7 @@ FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl gnupg \
-        mininet iproute2 net-tools iputils-ping ethtool tcpdump \
+        mininet iproute2 net-tools iputils-ping ethtool tcpdump iperf3 \
         python3 python3-venv python3-pip \
     && rm -rf /var/lib/apt/lists/*
 

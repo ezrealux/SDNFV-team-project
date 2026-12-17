@@ -48,6 +48,14 @@ fetch-mawi *ARGS:
 exp1 *ARGS: build
     {{run}} {{image}} python3 experiments/exp1_real_error.py {{ARGS}}
 
+# 實驗 1b：Mininet + iperf3 Elephant/Mice 混流經過 BMv2（需要 root，在容器內執行）；--dry-run 只列出流量規劃
+exp1-mn *ARGS: build
+    {{run}} {{image}} python3 experiments/exp1_mininet.py {{ARGS}}
+
+# 實驗 1c：交叉驗證 1b 與離線模擬，並合併 1a、1b 的結果 -> results/csv_exp1/exp1_all.csv
+exp1-compare *ARGS: build
+    {{run}} {{image}} python3 experiments/exp1_compare.py {{ARGS}}
+
 # 畫實驗 1a 的圖 -> results/figures_exp1/
 plot-exp1 *ARGS: build
     {{run}} {{image}} python3 visualization/exp1.py {{ARGS}}
