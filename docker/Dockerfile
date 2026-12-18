@@ -3,7 +3,7 @@ FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl gnupg \
-        mininet iproute2 net-tools iputils-ping ethtool tcpdump iperf3 \
+        mininet iproute2 net-tools iputils-ping ethtool tcpdump \
         python3 python3-venv python3-pip \
     && rm -rf /var/lib/apt/lists/*
 
@@ -13,6 +13,10 @@ RUN curl -fsSL https://download.opensuse.org/repositories/home:/p4lang/xUbuntu_2
     && echo "deb https://download.opensuse.org/repositories/home:/p4lang/xUbuntu_24.04/ /" \
         > /etc/apt/sources.list.d/p4lang.list \
     && apt-get update && apt-get install -y --no-install-recommends p4lang-p4c p4lang-bmv2 \
+    && rm -rf /var/lib/apt/lists/*
+
+# iperf3 is a separate step so the p4lang layer above can stay cached
+RUN apt-get update && apt-get install -y --no-install-recommends iperf3 \
     && rm -rf /var/lib/apt/lists/*
 
 # venv 開 system-site-packages，才能 import apt 裝的 mininet 與 bmv2 的 thrift runtime

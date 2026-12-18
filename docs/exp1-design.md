@@ -1,7 +1,7 @@
 # 實驗 1a：真實誤差 vs 流量偏斜度 α（純 Python）
 
 對應 README「實驗設計」第 1 項的離線部分。問題：Theorem 1 的最壞情況寬度 w = ⌈e/ε⌉，在不同偏斜度的流量上實際有多寬鬆？
-這是實驗 2（adaptive sizing）能省多少 SRAM 的上限依據。1b（Mininet + iPerf + BMv2）與 1c（彙整）的程式已寫好，見最後兩節；**1b 尚未在 Mininet 上實際執行過**。
+這是實驗 2（adaptive sizing）能省多少 SRAM 的上限依據。1b（Mininet + iPerf + BMv2）與 1c（彙整）見最後兩節：1b 已在 Mininet / BMv2 上實際執行（6 個情境、ε = 0.01），1c 的交叉驗證 6/6 一致。
 
 ## 做法
 
@@ -53,7 +53,7 @@ just plot-exp1
 | 0.005 | 0.224–0.299 | 0.422 | 0.422 | 0.251 | 0.045 | 0.004 |
 
 - 在 α ≈ 0.8 到 1.0 的真實流量上，同樣的 w 只用到 bound 的約 22% 到 38%；MAWI 與 α = 1.0 的合成 Zipf 在同一個水準，沒有明顯差異。
-- 偏斜度再往上（α ≥ 1.5）slack 才大幅下降，這部分只有合成資料支持，真實 trace 是否也如此尚未驗證。
+- 偏斜度再往上（α ≥ 1.5）slack 才大幅下降。真實 trace 沒有這個範圍；1b 在交換器上以 iperf3 + scapy 產生的混流（α = 1.15、1.57）也看到同樣的趨勢（見 1b 結果），但那仍是產生的流量，不是真實 trace。
 - 偏斜度低（α ≤ 0.5）時 slack 約 0.4，這是 sketch 實際用到的上限；沒有可省的空間。
 - Heavy Hitter（φ = 0.01，每窗約 9 到 10 個真實 HH）：ε = 0.1、0.05 時 precision = 0（誤差大到所有 key 都被判成 HH）；
   ε = 0.01 約 0.74 到 0.79；ε = 0.005 約 0.9 到 0.95。recall 恆為 1。
@@ -68,9 +68,8 @@ just plot-exp1
 
 ## 1b：Mininet + iperf3 + BMv2
 
-**程式已完成，但沒有在真實的 Mininet / BMv2 / iperf3 上跑過。** 離線可測的部分（流量規劃、統計、重試、續跑、1c 比對）
-由 `tests/test_exp1_mininet.py` 用 FakeBench（以 Python golden model 充當交換器）驗證；與系統實際互動的部分
-（`src/sdn/exp1_bench.py`：tcpdump 擷取、iperf3 啟動、別名位址、ARP）只做過語法檢查。第一次執行請先 `--passes 1`、單一情境。
+**已在真實的 Mininet / BMv2 / iperf3 上執行**（結果見本節最後）。離線可測的部分（流量規劃、統計、重試、續跑、1c 比對）
+另由 `tests/test_exp1_mininet.py` 用 FakeBench（以 Python golden model 充當交換器）驗證。換機器第一次執行請先 `--passes 1`、單一情境。
 
 **拓樸與流量：** h1 → s1(cms.p4) → h3 放 Elephant，h2 → s1 → h4 放 Mice。因為 sketch 的 key 是 srcIP，
 一條 iperf3 流只會是一個 key，所以 h1 加 k 個別名位址 `10.0.1.1..k`，每個別名各跑一條 `iperf3 -u -B <別名>` 的限速 UDP 流（1000 bytes 大封包）；
@@ -93,7 +92,8 @@ just exp1-mn --passes 10                        # 6 情境 × ε=0.01 × 10 次�
 
 注意事項：
 - **Docker image 要重新建置**：`docker/Dockerfile` 新增了 iperf3（原本沒有），執行 `just build`。
-- 速率上限 `--max-pps 8000` 是前一輪在另一台機器上量到的 BMv2 吞吐量，換機器要先重量（見 `docs/dev-env.md`）；預設起始 3000 pps 較保守。
+  iperf3 獨立成一個 `RUN`、放在 p4lang 套件之後，這樣加裝工具時不必重新從 openSUSE Build Service 下載 p4c / BMv2（該來源偶爾會暫時無法下載）。
+- 速率上限 `--max-pps 8000` 是 Theorem 1 的 P4 實驗以 100 bytes 封包量到的 BMv2 吞吐量（見 `docs/dev-env.md`）；iperf3 用 1000 bytes 封包，所以起始預設 3000 pps 較保守，實際執行也用 3000 pps。
 - iperf3 UDP 的送出節奏可能有突發，BMv2 可能因此丟包；守門檢查會發現並重試，但若 `retries` 很高要降低 `--pps`。
 - 中斷後以同一個 `--out` 重跑即續跑：已完成的送包由 `raw/` 的 ground truth 重播，不再送包；參數不同時拒絕續跑。
 
@@ -107,7 +107,37 @@ just plot-exp1         # 自動讀合併後的 exp1_all.csv，1a 圓點／方塊
 1. **交叉驗證**：把 1b 每次送包的 ground truth 在離線模擬重播（預設每次 R = 200 次 hash 抽樣，遠多於交換器上的 trial 數），
    比較交換器實測與模擬的 `slack_q99`、平均誤差、HH precision；比值落在 0.5–2 視為一致（trial 數有限、直方圖 bin 解析度約 6%）。
    兩者差異只應來自 hash 抽樣的隨機性；若系統性偏離，代表交換器的 sketch 與模型不同（register 已逐位元對過 golden model，所以更可能是 ground truth 或丟包的問題）。
-2. **合併**：1a 與 1b 的列合併成 `exp1_all.csv`，輸出 `exp1_compare.csv` 與一個 Markdown 摘要表，結果貼回本文件。
+2. **合併**：1a 與 1b 的列合併成 `exp1_all.csv`，輸出 `exp1_compare.csv`；Markdown 摘要表印在終端機（不另存檔）。
 
-目前沒有 1b 的真實結果，所以本文件沒有 1b 的數字；上面的比對表格只在 FakeBench（交換器就是 golden model）上跑過，因此全部一致沒有任何意義，不可當作實驗結果。
+## 1b / 1c 結果
 
+設定：6 個情境 × ε = 0.01（w = 272）、d = 4、pairwise，每個情境 10 次送包（每次 2 個 trial，共 20 個），
+每次 N ≈ 30000（實測 30000–30124，多出的是 iperf3 控制連線的封包），3000 pps。
+60 次送包全部一次通過守門檢查（tcpdump 無遺失、擷取封包數 == `total`、register == golden model），**0 次重試**，速率全程 3000 pps。
+輸出在 `results/csv_exp1_mn/`；1c 的輸出為 `results/csv_exp1/exp1_compare.csv`、`exp1_all.csv`。
+
+| 情境 | Elephant | α（事後估計） | top-10 佔比 | slack_q99（交換器 / 模擬） | 平均誤差/N（交換器 / 模擬） | HH precision φ=0.01（交換器 / 模擬）| 真實 HH 數 |
+|---|---|---|---|---|---|---|---|
+| flat | 無（Mice uniform） | 0.07 | 0.009 | 0.447 / 0.447 | 0.00229 / 0.00229 | —（無 HH） | 0 |
+| mice_zipf1 | 無（Mice Zipf 1.0） | 0.99 | 0.358 | 0.266 / 0.266 | 0.000840 / 0.000840 | 1.00 / 0.99 | 13 |
+| e30_k1 | 30%，1 條 | 0.69 | 0.339 | 0.299 / 0.299 | 0.00138 / 0.00138 | 0.975 / 0.968 | 1 |
+| e50_k2 | 50%，2 條 | 0.84 | 0.526 | 0.211 / 0.211 | 0.000976 / 0.000981 | 1.00 / 1.00 | 2 |
+| e70_k4 | 70%，4 條 | 1.15 | 0.714 | 0.133 / 0.133 | 0.000578 / 0.000577 | 1.00 / 1.00 | 4 |
+| e90_k4 | 90%，4 條 | 1.57 | 0.928 | 0.027 / 0.027 | 0.0000702 / 0.0000703 | 1.00 / 1.00 | 5 |
+
+模擬 = 同一份 ground truth、每次送包 R = 200 次 hash 抽樣。C1（低估）交換器與模擬皆為 0。
+
+判讀：
+- **交叉驗證 6/6 一致。** slack 比值全為 1.00，是因為 q99 由直方圖 bin（約 6% 寬）取上界，兩者落在同一個 bin，意思是「差距在約 6% 以內」，不是逐位相同；
+  平均誤差差距 ≤ 0.5%。交換器上的 sketch、ground truth（tcpdump 擷取）與 Python 模型一致，沒有系統性偏離。
+- **混流的 α 範圍（0.07–1.57）比 MAWI（0.79–1.02）寬得多**，slack 隨 α 單調下降，與 1a 一致：
+  flat 0.447（1a 的 Zipf α=0 為 0.398，差一個 bin）、mice_zipf1 0.266（1a α=1.0 為 0.282）、e30_k1（α=0.69）0.299 落在 1a 的 α=0.5 與 1.0 之間。
+- **α 相同時，混流比合成 Zipf 更寬鬆：** e90_k4（α = 1.57）slack 0.027，1a 的 Zipf α = 1.5 為 0.063。
+  少數 Elephant 佔 90% 時，top-10 佔比（0.93）比同 α 的 Zipf（0.77）高，Mice 之間的碰撞更少。
+  所以只用 α 查 slack 表（實驗 2 的做法）在這類流量上會偏保守，方向是安全的。
+- **HH precision 在混流上接近 1**，因為真實 HH 只有 1–13 個且遠高於門檻；MAWI 在 ε = 0.01 時只有約 0.7–0.9，因為接近門檻的 key 較多。
+
+限制：
+- 只跑 ε = 0.01；其他 ε 可用 `just exp1-compare` 在同一份 ground truth 上離線重播，但那不是交換器實測。
+- 混流由 iperf3 與 scapy 產生，不是真實 trace；Elephant 數只有 1–4 條。
+- 每個情境只有 20 個 trial（模擬 200 × 10），q99 的解析度受直方圖 bin 限制。

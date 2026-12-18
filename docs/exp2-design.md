@@ -3,8 +3,8 @@
 問題：在相同 ε 下，controller 依估計的 α̂ 動態選 sketch 寬度 w，相較靜態 w = ⌈e/ε⌉ 能省多少 SRAM？Heavy Hitter（HH）準確率掉多少？
 依據是實驗 1a：實際 99% 分位誤差只用到 bound 的 22%–40%（`slack_q99`），α 越大越寬鬆。
 
-**狀態：2a、2c 已在真實 slack 表上跑完（純 Python）；2b 的程式與 controller 已完成，但沒有在真實 Mininet / BMv2 上跑過**
-（與 1b 同樣的原因），離線部分由 `tests/test_exp2.py` 以 FakeBench 驗證。
+**狀態：2a、2c 已在真實 slack 表上跑完（純 Python）；2b 已在 Mininet / BMv2 上執行（ε = 0.01、0.005，取樣率 0.01 與 0.1）**，
+離線部分另由 `tests/test_exp2.py` 以 FakeBench 驗證。第一次執行時發現並修正了 2b 的一個 hash 抽樣錯誤（見 2b 結果）。
 
 ## 設計
 
@@ -68,7 +68,7 @@ just plot-exp2                                             # -> results/figures_
 
 ## 2b：Mininet + BMv2 閉環（`just exp2-mn`）
 
-**未在真實環境跑過。** 每個 epoch：controller 決定 w → `run_pass`（reset + configure + 送 1b 情境的 Elephant/Mice + 讀 register）→ controller 以 ground truth 取樣估 α̂ → 下一個 w。
+每個 epoch：controller 決定 w → `run_pass`（reset + configure + 送 1b 情境的 Elephant/Mice + 讀 register）→ controller 以 ground truth 取樣估 α̂ → 下一個 w。
 交換器一次只能跑一種 w，所以每個 epoch 只送一次包（adaptive 的 w），同一份 ground truth 離線重播兩次：adaptive 的 w（與交換器實測交叉驗證）與靜態 w（對照組）。
 輸出三種策略：`mn_adaptive_sw`（交換器實測，只有 8 // d = 2 個 trial）、`mn_adaptive`、`mn_static`。守門檢查、重試降速、續跑（並檢查 controller 重算出的 w 與當初相同）都與 1b 相同。
 
@@ -79,8 +79,67 @@ just exp2-mn                                                  # 5 階段 × 4 ep
 just plot-exp2 --mn-dir results/csv_exp2_mn                   # F2 疊上交換器實測的 w
 ```
 
-N = 3×10⁴ 且 rate = 0.01 時每個 epoch 只取樣約 300 個封包，α̂ 常因不足 10 個 key 而為 nan（controller 退回靜態 w），
-所以 2b 的節省會比 2a 少；要看到 adaptive 的效果，用 `--rate 0.1` 或加大 `--n-mixed`（受 BMv2 吞吐量限制）。
+原本預期 N = 3×10⁴ 且 rate = 0.01 時（每個 epoch 只取樣約 300 個封包）α̂ 常為 nan；實際執行沒有發生（見下方結果）。
+
+### 2b 結果
+
+設定：預設階段序列 flat → e50_k2 → e90_k4 → mice_zipf1 → e30_k1，每階段 4 個 epoch，共 20 個；每個 epoch N ≈ 3×10⁴、3000 pps；
+d = 4、safety = 1.5、hold = 2、alpha_margin = 0.1；離線重播 R = 100。兩組取樣率各跑一次（`results/csv_exp2_mn`、`results/csv_exp2_mn_rate0.1`），每組每個 ε 約 5 分鐘，速率全程 3000 pps。
+
+| 取樣率 | ε | 策略 | SRAM 節省 | 違反率 | HH precision | C1 |
+|---|---|---|---|---|---|---|
+| 0.01 | 0.01 | mn_static | 0 | 0 | 0.97 | 0 |
+| | | mn_adaptive（離線重播） | 0.44 | 0.05 | 0.77 | 0 |
+| | | mn_adaptive_sw（交換器實測） | 0.44 | 0.05 | 0.76 | 0 |
+| 0.01 | 0.005 | static / adaptive / adaptive_sw | 0 / 0.44 / 0.44 | 0 / 0.05 / 0.05 | 0.99 / 0.91 / 0.91 | 0 |
+| 0.1 | 0.01 | static / adaptive / adaptive_sw | 0 / 0.45 / 0.45 | 0 / 0.05 / 0.05 | 0.97 / 0.77 / 0.76 | 0 |
+| 0.1 | 0.005 | static / adaptive / adaptive_sw | 0 / 0.47 / 0.47 | 0 / 0.05 / 0.05 | 0.99 / 0.91 / 0.91 | 0 |
+
+違反率 0.05 = 20 個 epoch 中 1 個。取樣率 0.01 時該 epoch 為第 13 個（`epoch` 欄位 = 12），也就是 e90_k4 → mice_zipf1 的第一個 epoch：
+w 仍是為高偏斜選的 32（ε = 0.01）或 40（ε = 0.005），slack_q99 = 3.16 / 2.99（交換器 / 重播，ε = 0.01）、5.01 / 4.73（ε = 0.005）。
+下一個 epoch controller 立刻放大到 144 / 248。取樣率 0.1 的違反 epoch 沒有逐一列出，w 序列在該處相同。
+
+w 的變化（ε = 0.01；括號為取樣率 0.1 不同之處）：flat 在 hold 2 個 epoch 後 272 → 168；e50_k2 維持 168（0.1：第 8 個 epoch 縮到 144）；
+e90_k4 在第 11 個 epoch 縮到 32；mice_zipf1 第 13 個 epoch 違反後放大到 144；e30_k1 放大到 168。ε = 0.005 的模式相同（544 → 352 → 40 → 248 → 352）。
+
+α̂（controller 用取樣估計）與事後的真 α：
+
+| 情境（真 α） | 取樣率 0.01 | 取樣率 0.1 |
+|---|---|---|
+| flat（0.07） | 0.23–0.27 | 0.13–0.15 |
+| e50_k2（0.83） | 0.50–0.52 | 0.70–0.77 |
+| e90_k4（1.56–1.62） | 1.39–1.60 | 1.35–1.40 |
+| mice_zipf1（0.98–1.01） | 0.75–0.77 | 0.94–0.98 |
+| e30_k1（0.66–0.68） | 0.37–0.48 | 0.58–0.59 |
+
+判讀：
+- **交換器實測與離線重播一致**（節省相同、違反的 epoch 相同、HH precision 差 ≤ 0.01），交換器上的閉環與模型相符。
+- **與 2a 的 mixed 序列一致：** 2a 為節省 0.45、違反率 0.03、HH precision 0.96 → 0.79（ε = 0.01）、0.99 → 0.92（ε = 0.005）；
+  2b 為 0.44–0.47、0.05、0.97 → 0.77、0.99 → 0.91。違反同樣集中在高偏斜 → 低偏斜的交界（晚一個 epoch 反應）。
+- **取樣率 0.01 時 α̂ 從未是 nan**：Elephant 的封包多，取樣中一定有它們，所以至少有 10 個 key。
+  α̂ 在中等偏斜時偏低（e50_k2 0.51 對 0.83），提高到 0.1 後明顯接近（0.73–0.77）；flat 時反而偏高（推測是取樣後計數很小，前 100 名的排序被雜訊主導）。
+  但兩種取樣率的節省幾乎相同（0.44 對 0.45–0.47）：兩者的 w 序列只在 e50_k2 階段不同（168 對 144），α̂ 的偏差大多沒有改變查表後的 w。
+
+### 2b 的 hash 抽樣錯誤（已修正）
+
+第一次執行時，`mn_adaptive_sw`（交換器實測）的違反率為 0.80–0.90、HH precision 0.03–0.08，與同一個 w 的離線重播（0.05、0.77）差很多。
+原因是 `experiments/exp2_mininet.py` 每一列都以**相同種子**建立新的亂數產生器：
+
+```python
+hashes = [fam.sample(w, np.random.default_rng(np.random.SeedSequence((args.seed, ei, k, 7)))) for _ in range(mn1.ROWS)]
+```
+
+8 列因此用同一個 hash 函數，d 列取最小值等於只有 1 列（實際上是 d = 1）。register 與 golden model 的比對仍然通過，因為 golden model 也用同樣的 8 個 hash；
+FakeBench 的測試也沒有抓到。修正為整個 epoch 共用一個產生器：
+
+```python
+rng_h = np.random.default_rng(np.random.SeedSequence((args.seed, ei, k, 7)))
+hashes = [fam.sample(w, rng_h) for _ in range(mn1.ROWS)]
+```
+
+不受影響的部分：controller 的 α̂ 與 w（由取樣的 ground truth 決定，不讀 register）、`mn_adaptive` 與 `mn_static`（離線重播另外抽 hash）、實驗 1b（`exp1_mininet.py` 一直是共用一個產生器）。
+上表是修正後重新在交換器上執行的結果；錯誤版本的輸出另存為 `*_buggy_samehash`，不使用。
+注意：續跑會以存下的 ground truth 搭配目前程式的 hash 重播，所以修正後必須換新的 `--out` 重跑，否則等於沒有經過交換器。
 
 ## 限制
 
@@ -88,3 +147,5 @@ N = 3×10⁴ 且 rate = 0.01 時每個 epoch 只取樣約 300 個封包，α̂ �
 - 真實 trace 的 α 只落在 0.8–1.0，沒有時變性；`--sequence pcap` 可跑 MAWI 窗序列，但那是近乎穩態，看不出 adaptive 的優勢，沒有跑。
 - HH precision 是 φ = 0.01 的單一指標；策略沒有直接以 HH 準確率為目標（只以 ε 為目標，safety 是間接旋鈕）。
 - 序列只有一種階段順序、30 個 epoch，違反率的解析度是 1/30；R = 30–50，直方圖 q99 解析度約 6%。
+- 2b 只有 20 個 epoch（違反率解析度 1/20），交換器每個 epoch 只有 2 個 trial；流量由 iperf3 + scapy 產生，不是真實 trace。
+- 2b 的 slack 表來自 1a；1b 顯示同 α 下混流比合成 Zipf 更寬鬆（e90_k4 slack 0.027 對 Zipf α = 1.5 的 0.063），所以在這些情境上策略偏保守，還有可省的空間沒有用到。

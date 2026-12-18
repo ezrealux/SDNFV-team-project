@@ -118,7 +118,8 @@ def run(args, bench) -> tuple[list[dict], list[dict]]:
             sc, w = SCENARIOS[name], ctl.w
             f = raw / f"epoch{k:05d}.npz"
             label = f"[ε={eps:g} epoch {k + 1}/{len(sched)} {name}]"
-            hashes = [fam.sample(w, np.random.default_rng(np.random.SeedSequence((args.seed, ei, k, 7)))) for _ in range(mn1.ROWS)]
+            rng_h = np.random.default_rng(np.random.SeedSequence((args.seed, ei, k, 7)))
+            hashes = [fam.sample(w, rng_h) for _ in range(mn1.ROWS)]
             retries = 0
             if f.exists():                      # 續跑：交換器的 register 與 golden model 逐位元相同
                 z = np.load(f)
