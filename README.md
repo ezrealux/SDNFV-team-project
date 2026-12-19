@@ -1,92 +1,154 @@
-# SDNFV-team-project
+# Count-Min Sketch × SDN：在 P4 交換器上重現 Theorem 1，並依流量偏斜度動態配置 sketch 寬度
 
-1. 方案：controller 動態配置
+本專案做兩件事：
 
-    - OVS/P4 Switch 的記憶體有限
-    - 不同時段（日常網頁瀏覽 vs. 資料中心）的網路流量偏斜度 α 會劇烈變化。
-    - 若 SDN controller 一律依據 CM Sketch 論文的最壞情況公式 $w = \lceil e/\epsilon \rceil$ 靜態分配 Switch 的暫存器記憶體，在高度偏斜的實際網路中很浪費 SRAM 空間。
-    - 實驗設計：
-        1. 除了合成 Zipf 分布，加入公開的真實網路封包資料集 (CAIDA, MAWI backbone traces)
-            - 用 Mininet + iPerf 產生真實 Elephant/Mice 混流，量測不同偏斜度下的真實誤差
-        2. 控制器動態記憶體縮放（Adaptive Sketch Sizing）：
-            - controller 定期採樣 α
-            - 滿足相同（ϵ）下，根據偏斜度動態下發配置，增減 switch 裡 sketch 的寬度 w
-            - 量化節省的 SRAM 比例與維持的 Heavy Hitter 偵測準確率。
+1. **重現**：驗證 Cormode & Muthukrishnan (2005) Count-Min Sketch 的 Theorem 1。先用純 Python 模擬，再用 P4 實作於 BMv2，讓封包真的經過資料平面的 sketch。
+2. **改進**：controller 定期估計流量偏斜度 α，依此調整 sketch 寬度 w，量測能省多少 SRAM，以及 heavy hitter 準確率掉多少。
 
-2. topo
+書面報告：[docs/report.md](docs/report.md)。各實驗的設計與完整結果見 `docs/`（[§ 文件](#文件)）。
 
-    - node:
-        - 1 台 SDN controller（c0）： 執行 Ryu（Python 撰寫）。
-        - 1 台 switch（s1）：作為 Data Plane 測量點，所有流量必經此處。
-        - 多組 sender/receiver host（h1 ~ h4 或更多）：分別模擬不同流量特徵的 src/dst（Elephant flows 與 Mice flows）。
-            - sender（h1, h2）
-                - h1 for Elephant Flows（ex: iperf3 持續發送大封包串流）。
-                - h2 for Mice Flows（ex: Scapy 或 hping3 隨機變換 src/dst Port 發送大量低頻封包）。
-            - receviver（h3, h4）
-    - link:
-        - Control Plane: c0 ── OpenFlow / P4Runtime ── s1
-            - 定期向 s1 採樣（Sampling）或讀取計數器狀態。
-            - 估算當前流量分布的偏斜度（Skewness α）。
-            - 動態計算並下發新的 Sketch 寬度參數 w（模擬調整 SRAM 配置）。
-            - 實作備註：資料平面是 P4/BMv2，register 只能經 thrift 控制，Ryu（OpenFlow）管不到，所以 controller 是純 Python（`src/sdn/controller.py`），設計與結果見 [docs/exp2-design.md](docs/exp2-design.md)。
-        - Data Plane：
-            - sender（h1, h2）── s1 Ingress Ports（eth1, eth2）。
-            - receviver（h3, h4）── s1 Egress Ports（eth3, eth4）
+> **⚠️ 待更新（組員量測後刪除這段註記）**
+>
+> 下面「重現每張圖」表格中的耗時，標 **【待量測】** 的項目還沒有實測數字；其餘數字來自 `docs/` 的紀錄。
+> 所有 BMv2 / Mininet 實驗（Theorem 1 P4 版、1b、2b）都是在組員的機器上執行（見[執行環境](#執行環境)），不是在開發用的 VM 上，
+> 所以耗時請由實際執行的組員量測、填入表格。填完後刪除這段註記，以及表格中的「【待量測】」字樣。
 
-        ```
-                                        c0 (估算 α 動態調整 w)
-                                        │
-                                        │ OpenFlow / P4Runtime
-                                        │ (控制通道：採樣計數器 / 下發 SRAM 寬度 w)
-                                        ▼
-        [ h1: Elephant Flows ] ──┐                 ┌──> [ h3: Receiver ]
-                               │                 │
-                               ├────> [ s1 ] ────┤
-        [ h2: Mice Flows ] ──────┘ [CM Sketch w×d] └──> [ h4: Receiver ]
-        ```
-3. project architecture
+## 執行環境
 
-    ```
-    SDNFV-team-project/
-    ├── README.md
-    ├── requirements.txt
-    ├── configs/
-    │   ...
-    ├── src/ 
-    │   ├── sketches/
-    │   │   ...
-    │   ├── traffic/                # flow generation
-    │   │   ├── __init__.py
-    │   │   ├── synthetic.py        # generate Uniform / Zipf / Pareto / Bimodal 5-tuple packet traffic flow
-    │   │   └── pcap_loader.py      # transfer real internet packet dataset PCAP trace (CAIDA / MAWI) traffic flow
-    │   ├── sdn/
-    │   │   ├── __init__.py
-    │   │   ├── topo.py             # Mininet topo (c0 + s1 + h1~h4)
-    │   │   ├── controller.py       # Ryu controller (sample traffic flow, evaluate α, dynamically adjust w)
-    │   │   └── switch_agent.py     # data plane agent ???
-    │   └── metrics/                # calculate metrics
-    │       ...
-    ├── experiments/
-    │   ...
-    ├── visualization/
-    │   ...
-    ├── results/                    # (recommend add it to .gitignore)
-    │   ├── csv/                    # raw record data
-    │   └── figures/                # PNG / PDF for report
-    └── tests/                      # unit test (確保基礎邏輯無誤)
-        └── test_cm_sketch.py       # 測試雜湊均勻性、單邊不低估保證 (a_hat >= a)
-    ```
+| 項目 | 內容 |
+|---|---|
+| BMv2 / Mininet 實驗的機器 | MSI Raider 16 Max HX，原生 Ubuntu 26.04，Docker 回報 24 個 CPU |
+| 容器（`docker/Dockerfile`） | Ubuntu 24.04、Mininet 2.3.0、p4c 1.2.5、BMv2 1.15.8、Python 3.12、iperf3 |
+| 主機需求 | Docker、[just](https://github.com/casey/just)、kernel 支援 `veth`（Mininet 需要）；Mininet 實驗以 `--privileged` 執行 |
 
-4. 開發環境
+BMv2 是單一軟體行程，能承受的送包速率取決於機器。我們的實驗在上表的機器上以 8000 pps（Theorem 1）與 3000 pps（1b、2b）執行，都是 0 次重試。
+**換機器（尤其是 VM）時，請先用 `just smoke --pps <速率>` 確認不掉包，再降低實驗的 `--pps`**。掉包時程式會自動重試、降速，結果不受影響，只是耗時變長。
 
-    只需要 Docker 與 [just](https://github.com/casey/just)，Mininet / p4c / BMv2 / Python 套件都在容器內：
+## 快速開始
 
-    ```sh
-    just build    # 建立 image
-    just test     # 單元測試
-    just smoke    # BMv2 上的 CM Sketch 與 Python golden model 對照
-    just mn 4     # Mininet CLI（1 台 BMv2 switch + 4 台 host）
-    just shell    # 進入容器
-    ```
+```sh
+just build    # 建立 image（第一次約數分鐘；之後每個 recipe 都會先跑 build，有快取時很快）
+just test     # 單元測試
+just smoke    # BMv2 上的 CM Sketch 與 Python golden model 逐位元比對（需要 Mininet）
+```
 
-    詳細說明見 [docs/dev-env.md](docs/dev-env.md)。
+沒有 just 時，`just --dry-run <recipe>` 會印出對應的 `docker` 指令，可直接執行。
+
+## 重現每張圖
+
+所有 CSV 與圖都已經 commit 在 `results/`。重跑時建議用新的 `--out`，避免覆蓋已 commit 的結果（實驗 2 會讀 `results/csv_exp1/exp1.csv` 當 slack 表）。
+
+| 圖（`results/`） | 內容 | 指令 | 耗時 | 需要 BMv2 |
+|---|---|---|---|---|
+| `figures/theorem1_F*.png` | Theorem 1，純 Python，R = 2000 | `just exp-theorem1`<br>`just plot-theorem1` | 約 1 分鐘（16 核） | 否 |
+| `figures_p4_n4000/` | Theorem 1 P4 執行 A：adversarial，N = 3980 | 見下方「Theorem 1 P4 版」 | 約 20 分鐘（2 組 × 10 分鐘） | 是 |
+| `figures_p4_all/` | Theorem 1 P4 執行 B + C：N ≈ 20000，4 種分布 | 見下方「Theorem 1 P4 版」 | 約 8 小時（B：2 × 54 分鐘；C：6 × 54–63 分鐘） | 是 |
+| `figures_exp1/` | 1a：slack 與 HH precision vs α（合成 Zipf + MAWI） | 見下方「實驗 1」 | 【待量測】 | 否 |
+| （同上，三角形點） | 1b：Mininet + iperf3 混流；1c：交叉驗證 | 見下方「實驗 1」 | 1b 約 0.4 小時；1c 【待量測】 | 1b 是 |
+| `figures_exp2/` F1、F2 | 2a：離線閉環 | `just exp2 --sequence zipf mixed --eps 0.01 0.005 -R 50` | 約 80 秒（2 核） | 否 |
+| `figures_exp2/` F3、F4 | 2c：敏感度掃描 | `just exp2-sweep --sequence zipf mixed --eps 0.01 0.005 -R 30` | 【待量測】 | 否 |
+| `figures_exp2/` F2 疊加 | 2b：Mininet + BMv2 閉環 | 見下方「實驗 2」 | 每個取樣率 × ε 約 5 分鐘（共 4 組約 20 分鐘） | 是 |
+
+### Theorem 1 P4 版
+
+```sh
+# 執行 A
+just exp-theorem1-p4 -R 1000 --adv-light 20 --pps 8000 --out results/csv_p4_n4000
+just plot-theorem1 --csv results/csv_p4_n4000 --out results/figures_p4_n4000 -d 4
+
+# 執行 B、C，合併後畫圖
+just exp-theorem1-p4 -R 2000 --adv-light 100 --pps 8000 --out results/csv_p4_n20000
+just exp-theorem1-p4 -R 2000 --dists uniform zipf1.0 zipf2.0 --pps 8000 --out results/csv_p4_zipf
+just run python3 experiments/merge_results.py results/csv_p4_n20000 results/csv_p4_zipf \
+    --out results/csv_p4_all > results/p4_all_summary.md
+just plot-theorem1 --csv results/csv_p4_all --out results/figures_p4_all -d 4 --eps 0.01
+```
+
+中斷後以同樣的指令重跑會續跑（原始資料存在 `<out>/raw/`，不進 git）。
+
+**時間不夠時**（趨勢相同，CI 較寬）：把 `-R` 降到 100，一次送包得到 2 個 trial，所以約需 50 次送包，每次 1 到 3 秒。
+
+```sh
+just exp-theorem1-p4 -R 100 --adv-light 20 --pps 8000 --out results/quick/csv_p4
+just plot-theorem1 --csv results/quick/csv_p4 --out results/quick/figures_p4 -d 4
+```
+
+### 實驗 1：誤差 vs 偏斜度 α
+
+```sh
+# 1a（純 Python）。MAWI trace 在主機下載（需要網路，約 2 百萬個封包），存到 data/，不進 git
+just fetch-mawi 20240115 -n 2000000
+just exp1 --pcap data/mawi_F_20240115.pcap --window-packets 100000 --zipf 0.0 0.5 1.0 1.5 2.0
+
+# 1b（Mininet + iperf3 + BMv2）：先 --dry-run 看規劃，再跑 6 個情境 × 10 次送包
+just exp1-mn --dry-run
+just exp1-mn --passes 10
+
+# 1c：交叉驗證並合併 1a、1b，然後畫圖
+just exp1-compare
+just plot-exp1
+```
+
+不下載 MAWI 時，可只跑合成資料：`just exp1 --quick --zipf 0.0 0.5 1.0 1.5 2.0 --out results/quick/csv_exp1`。
+
+### 實驗 2：Adaptive Sketch Sizing
+
+```sh
+# 2a、2c（純 Python）
+just exp2 --sequence zipf mixed --eps 0.01 0.005 -R 50
+just exp2-sweep --sequence zipf mixed --eps 0.01 0.005 -R 30
+
+# 2b（Mininet + BMv2），兩種取樣率
+just exp2-mn --dry-run
+just exp2-mn --eps 0.01 0.005 --rate 0.01 --out results/csv_exp2_mn
+just exp2-mn --eps 0.01 0.005 --rate 0.1  --out results/csv_exp2_mn_rate0.1
+
+just plot-exp2 --mn-dir results/csv_exp2_mn
+```
+
+## 拓樸與架構
+
+```
+                    controller（Python，src/sdn/controller.py）
+                    每個 epoch：讀 register、估 α̂、決定下一個 w
+                                   │ thrift（register_read / register_write）
+                                   ▼
+[ h1: Elephant（iperf3） ] ──┐               ┌──> [ h3 ]
+                            ├──> [ s1 ] ────┤
+[ h2: Mice（scapy） ] ──────┘  BMv2, cms.p4  └──> [ h4 ]
+                              CM Sketch d×w
+```
+
+- **Data plane**（`p4/cms.p4`）：key 為 IPv4 srcAddr；每個封包更新 d 列 register，最多 8 列、每列最多 8192 個計數器。
+  w、d、hash 參數都是 register，執行期可改，不必重新編譯。
+- **Control plane**：純 Python，經 thrift 控制 BMv2。原本規劃的 Ryu 是 OpenFlow controller，管不到 P4 的 register，所以沒有採用。
+
+## 目錄
+
+| 路徑 | 內容 |
+|---|---|
+| `p4/cms.p4` | BMv2 (v1model) 上的 Count-Min Sketch |
+| `src/sketches/` | CMS 參考實作（golden model）與 hash family（pairwise、salted CRC32、x mod w） |
+| `src/traffic/` | 合成流量（Zipf 等）、pcap 讀取、Elephant/Mice 混流、送包 |
+| `src/sdn/` | Mininet 拓樸、BMv2 thrift 控制、adaptive controller |
+| `src/adaptive/` | slack 表、寬度策略、α 取樣估計、時變流量序列 |
+| `src/metrics/` | Theorem 1 統計、誤差與 HH 指標、α 估計 |
+| `experiments/` | 各實驗的主程式 |
+| `visualization/` | 畫圖 |
+| `tests/` | 單元測試（`just test`）與 BMv2 smoke test（`just smoke`） |
+| `results/` | 已 commit 的 CSV 與圖；`raw/` 與暫存輸出不進 git（見 `.gitignore`） |
+| `scripts/fetch_mawi.py` | 下載 MAWI trace |
+| `docker/`、`justfile` | 實驗環境 |
+
+## 文件
+
+| 文件 | 內容 |
+|---|---|
+| [docs/report.md](docs/report.md) | 書面報告（含分工） |
+| [docs/dev-env.md](docs/dev-env.md) | 開發環境、P4 實作細節、BMv2 吞吐量 |
+| [docs/theorem1-design.md](docs/theorem1-design.md) | Theorem 1 純 Python 重現 |
+| [docs/theorem-p4-design.md](docs/theorem-p4-design.md) | Theorem 1 在 BMv2 上的重現 |
+| [docs/exp1-design.md](docs/exp1-design.md) | 實驗 1：誤差 vs 偏斜度 |
+| [docs/exp2-design.md](docs/exp2-design.md) | 實驗 2：adaptive sketch sizing |
+
+repo 不含論文 PDF 與資料集。論文：G. Cormode and S. Muthukrishnan, "An improved data stream summary: the count-min sketch and its applications," *J. Algorithms* 55(1), 2005（[doi:10.1016/j.jalgor.2003.12.001](https://doi.org/10.1016/j.jalgor.2003.12.001)）。

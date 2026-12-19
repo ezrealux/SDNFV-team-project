@@ -1,10 +1,26 @@
 __pycache__/
 .pytest_cache/
-results/*
-!results/theorem1.html
-!results/figures/
-results/figures/*
-!results/figures/theorem1_*.png
-*.pdf
 build/
+
+# 論文 PDF 與匯出的報告不放進 repo
+*.pdf
+
+# 資料集與大型檔案（用 just fetch-mawi 下載）
 data/
+*.pcap
+*.pcap.gz
+*.pcapng
+*.npy
+
+# results/：報告引用的 CSV 與圖要 commit；以下是可重建或暫存的部分
+# 交換器每次送包的原始 X 矩陣與 ground truth（續跑用，數十 MB）
+results/**/raw/
+# 送包節奏的 A/B 測試腳本與輸出
+results/_ab/
+# exp-theorem1-p4 的預設輸出（測試用）
+results/csv_p4/
+# README「快速重現」的輸出
+results/quick/
+results/*_test/
+results/*_try/
+results/*_buggy_samehash/
