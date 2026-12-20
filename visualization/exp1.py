@@ -5,6 +5,8 @@ F2  Heavy Hitter precision vs α（φ = 第一個門檻），依 ε 分色
 F3  各資料點的 α 分布（真實 trace 落在哪個範圍）
 合成 Zipf 用圓點，真實 trace（1a）用方塊，Mininet + BMv2（1b，source 以 mn_ 開頭）用三角形。
 預設讀 exp1_all.csv（experiments/exp1_compare.py 合併 1a、1b 的結果）；沒有時讀 exp1.csv。
+--agg-csv 指定 experiments/aggregate_seeds.py 的 exp1_agg.csv 時，1a 的點改用多個 seed 的平均值並畫 95% CI 誤差棒
+（Zipf：流量與 hash 都換 seed；MAWI：只有 hash 換 seed），1b 的點仍取自 --csv。
 """
 
 from __future__ import annotations
@@ -29,17 +31,24 @@ def scatter(ax, df, y, eps_list):
         kinds["s"] = ~(kinds["o"] | kinds["^"])
         for marker, sel in kinds.items():
             sub = df[(df.eps == eps) & sel]
-            ax.scatter(sub.alpha, sub[y], color=c, marker=marker, s=28, alpha=0.8,
-                       label=f"ε={eps}" if marker == "o" else None)
+            if f"{y}_ci" in sub.columns and sub[f"{y}_ci"].notna().any():
+                ax.errorbar(sub.alpha, sub[y], xerr=sub["alpha_ci"].fillna(0), yerr=sub[f"{y}_ci"].fillna(0),
+                            color=c, fmt=marker, ms=5, alpha=0.8, capsize=2, label=f"ε={eps}" if marker == "o" else None)
+            else:
+                ax.scatter(sub.alpha, sub[y], color=c, marker=marker, s=28, alpha=0.8,
+                           label=f"ε={eps}" if marker == "o" else None)
 
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     d = REPO / "results" / "csv_exp1"
     ap.add_argument("--csv", type=Path, default=d / "exp1_all.csv" if (d / "exp1_all.csv").exists() else d / "exp1.csv")
+    ap.add_argument("--agg-csv", type=Path, default=None, help="多 seed 彙整的 exp1_agg.csv")
     ap.add_argument("--out", type=Path, default=REPO / "results" / "figures_exp1")
     args = ap.parse_args(argv)
     df = pd.read_csv(args.csv)
+    if args.agg_csv:
+        df = pd.concat([pd.read_csv(args.agg_csv), df[df.source.str.startswith("mn_")]], ignore_index=True)
     args.out.mkdir(parents=True, exist_ok=True)
     eps_list = sorted(df.eps.unique(), reverse=True)
 

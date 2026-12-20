@@ -1,0 +1,9 @@
+2a seed 20052	58s	rc=0	nproc=2
+2a seed 20053	56s	rc=0	nproc=2
+2a seed 20054	70s	rc=0	nproc=2
+2a seed 20055	54s	rc=0	nproc=2
+theorem1 python R=2000	601s	rc=0	nproc=2
+1a seed 20052 (zipf + MAWI)	23s	rc=0	nproc=2
+1a seed 20053 (zipf + MAWI)	19s	rc=0	nproc=2
+2c seed 20052	72s	rc=0	nproc=2
+2c seed 20053	77s	rc=0	nproc=2

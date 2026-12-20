@@ -9,9 +9,10 @@
 
 > **⚠️ 待更新（組員量測後刪除這段註記）**
 >
-> 下面「重現每張圖」表格中的耗時，標 **【待量測】** 的項目還沒有實測數字；其餘數字來自 `docs/` 的紀錄。
-> 所有 BMv2 / Mininet 實驗（Theorem 1 P4 版、1b、2b）都是在組員的機器上執行（見[執行環境](#執行環境)），不是在開發用的 VM 上，
-> 所以耗時請由實際執行的組員量測、填入表格。填完後刪除這段註記，以及表格中的「【待量測】」字樣。
+> 下面「重現每張圖」表格中的耗時，標 **【待量測】** 的項目（1c）還沒有實測數字。
+> 純 Python 的項目已在 2 核 VM 上實測（`results/offline_timing.log`）；BMv2 / Mininet 實驗（Theorem 1 P4 版、1b、2b）的數字來自 `docs/` 的紀錄。
+> 所有 BMv2 / Mininet 實驗都是在組員的機器上執行（見[執行環境](#執行環境)），不是在開發用的 VM 上，
+> 1c 需要 1b 的原始 ground truth（只在該機器上），所以耗時請由實際執行的組員量測、填入表格。填完後刪除這段註記，以及表格中的「【待量測】」字樣。
 
 ## 執行環境
 
@@ -40,13 +41,13 @@ just smoke    # BMv2 上的 CM Sketch 與 Python golden model 逐位元比對（
 
 | 圖（`results/`） | 內容 | 指令 | 耗時 | 需要 BMv2 |
 |---|---|---|---|---|
-| `figures/theorem1_F*.png` | Theorem 1，純 Python，R = 2000 | `just exp-theorem1`<br>`just plot-theorem1` | 約 1 分鐘（16 核） | 否 |
+| `figures/theorem1_F*.png` | Theorem 1，純 Python，R = 2000 | `just exp-theorem1`<br>`just plot-theorem1` | 約 1 分鐘（16 核）；約 10 分鐘（2 核 VM） | 否 |
 | `figures_p4_n4000/` | Theorem 1 P4 執行 A：adversarial，N = 3980 | 見下方「Theorem 1 P4 版」 | 約 20 分鐘（2 組 × 10 分鐘） | 是 |
 | `figures_p4_all/` | Theorem 1 P4 執行 B + C：N ≈ 20000，4 種分布 | 見下方「Theorem 1 P4 版」 | 約 8 小時（B：2 × 54 分鐘；C：6 × 54–63 分鐘） | 是 |
-| `figures_exp1/` | 1a：slack 與 HH precision vs α（合成 Zipf + MAWI） | 見下方「實驗 1」 | 【待量測】 | 否 |
+| `figures_exp1/` | 1a：slack 與 HH precision vs α（合成 Zipf + MAWI） | 見下方「實驗 1」 | 約 20 秒（2 核 VM，MAWI 已解析並快取；第一次解析 pcap 另計） | 否 |
 | （同上，三角形點） | 1b：Mininet + iperf3 混流；1c：交叉驗證 | 見下方「實驗 1」 | 1b 約 0.4 小時；1c 【待量測】 | 1b 是 |
-| `figures_exp2/` F1、F2 | 2a：離線閉環 | `just exp2 --sequence zipf mixed --eps 0.01 0.005 -R 50` | 約 80 秒（2 核） | 否 |
-| `figures_exp2/` F3、F4 | 2c：敏感度掃描 | `just exp2-sweep --sequence zipf mixed --eps 0.01 0.005 -R 30` | 【待量測】 | 否 |
+| `figures_exp2/` F1、F2 | 2a：離線閉環 | `just exp2 --sequence zipf mixed --eps 0.01 0.005 -R 50` | 約 1 分鐘（2 核 VM） | 否 |
+| `figures_exp2/` F3、F4 | 2c：敏感度掃描 | `just exp2-sweep --sequence zipf mixed --eps 0.01 0.005 -R 30` | 約 75 秒（2 核 VM） | 否 |
 | `figures_exp2/` F2 疊加 | 2b：Mininet + BMv2 閉環 | 見下方「實驗 2」 | 每個取樣率 × ε 約 5 分鐘（共 4 組約 20 分鐘） | 是 |
 
 ### Theorem 1 P4 版
@@ -105,6 +106,30 @@ just exp2-mn --eps 0.01 0.005 --rate 0.1  --out results/csv_exp2_mn_rate0.1
 
 just plot-exp2 --mn-dir results/csv_exp2_mn
 ```
+
+### 多個 seed 與誤差棒
+
+報告裡的 1a、2a、2c 都重複多個 seed，以平均值 ± 95% CI 呈現。seed 20051 是上面指令的預設值，結果在 `results/csv_exp1/`、`results/csv_exp2/`；
+其他 seed 輸出到 `results/csv_*_seeds/seed<N>/`。在 2 核 VM 上全部約 17 分鐘（含 Theorem 1）。
+
+```sh
+for s in 20052 20053 20054 20055; do
+  just exp2 --sequence zipf mixed --eps 0.01 0.005 -R 50 --seed $s --out results/csv_exp2_seeds/seed$s
+done
+for s in 20052 20053; do
+  just exp2-sweep --sequence zipf mixed --eps 0.01 0.005 -R 30 --seed $s --out results/csv_exp2_seeds/seed$s
+  just exp1 --pcap data/mawi_F_20240115.pcap --window-packets 100000 --zipf 0.0 0.5 1.0 1.5 2.0 \
+      --seed $s --out results/csv_exp1_seeds/seed$s
+done
+
+# 彙整（平均值、標準差、95% CI）並畫誤差棒
+just run python3 experiments/aggregate_seeds.py exp2 results/csv_exp2 results/csv_exp2_seeds/seed* --out results/csv_exp2_seeds
+just run python3 experiments/aggregate_seeds.py exp1 results/csv_exp1 results/csv_exp1_seeds/seed* --out results/csv_exp1_seeds
+just plot-exp2 --agg-dir results/csv_exp2_seeds --mn-dir results/csv_exp2_mn
+just plot-exp1 --agg-csv results/csv_exp1_seeds/exp1_agg.csv
+```
+
+`results/figures_exp1/`、`results/figures_exp2/` 目前的圖就是用最後兩行產生的。
 
 ## 拓樸與架構
 
