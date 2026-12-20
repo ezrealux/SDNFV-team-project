@@ -38,6 +38,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "src"), str(REPO / "experiments")]
+from seeds import BASE_SEED, with_seed, write_run_info  # noqa: E402
 
 import theorem1 as sim  # noqa: E402  (experiments/theorem1.py：資料集、seed、CSV 格式都共用)
 import traffic  # noqa: E402
@@ -228,7 +229,7 @@ def main(argv=None) -> None:
     ap.add_argument("-d", type=int, default=4, choices=[1, 2, 4, 8], help="每個 trial 使用的列數")
     ap.add_argument("--rows", type=int, default=ROWS, choices=[1, 2, 4, 8],
                     help="一次送包同時啟用的列數（必須是 d 的倍數）；每個封包的處理量正比於列數")
-    ap.add_argument("--seed", type=int, default=20051)
+    ap.add_argument("--seed", type=int, default=BASE_SEED)
     ap.add_argument("--pps", type=int, default=500, help="起始送包速率；丟包時自動降速")
     ap.add_argument("--max-retries", type=int, default=3)
     ap.add_argument("--wait-margin", type=float, default=15.0, help="送完後最多再等幾秒讓交換器處理完")
@@ -258,6 +259,7 @@ def main(argv=None) -> None:
             rows += r
             hists += h
             metas.append(m)
+            write_run_info(args.out, "theorem1-p4", args)
             sim.write_results(args.out, rows, hists)  # 每完成一組就寫一次，中途中斷也不會全部遺失
             with open(args.out / "p4_meta.csv", "w", newline="") as f:
                 wr = csv.DictWriter(f, fieldnames=list(metas[0]))

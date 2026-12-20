@@ -23,6 +23,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
+from seeds import BASE_SEED, with_seed, write_run_info  # noqa: E402
 
 from metrics import HIST_EDGES, Theorem1Accumulator, row_errors  # noqa: E402
 from sketches import FAMILIES  # noqa: E402
@@ -113,7 +114,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--quick", action="store_true", help="R = 200")
     ap.add_argument("-R", type=int, default=None, help="hash 抽樣次數（覆蓋 --quick）")
-    ap.add_argument("--seed", type=int, default=20051)
+    ap.add_argument("--seed", type=int, default=BASE_SEED)
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--families", nargs="+", default=FAMILY_NAMES, choices=FAMILY_NAMES)
     ap.add_argument("--dists", nargs="+", default=list(DISTS), choices=list(DISTS))
@@ -157,6 +158,7 @@ def main(argv=None) -> None:
         rows += summary
         hists += hist_rows(c[0], c[1], c[2], hist)
     write_results(args.out, rows, hists)
+    write_run_info(args.out, "theorem1", args)
 
     # 簡要檢查：pairwise 是否全部通過
     pw = [r for r in rows if r["family"] == "pairwise"]

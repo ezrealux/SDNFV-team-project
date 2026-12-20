@@ -24,6 +24,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "src"), str(REPO / "experiments")]
+from seeds import BASE_SEED  # noqa: E402
 
 import exp1_real_error as e1  # noqa: E402
 from metrics import ErrorHHAccumulator  # noqa: E402
@@ -91,7 +92,7 @@ def main(argv=None) -> list[dict]:
     ap.add_argument("--mn-dir", type=Path, default=REPO / "results" / "csv_exp1_mn", help="1b 的輸出目錄")
     ap.add_argument("--out", type=Path, default=REPO / "results" / "csv_exp1")
     ap.add_argument("-R", type=int, default=200, help="每次送包的 ground truth 上的模擬 trial 數")
-    ap.add_argument("--seed", type=int, default=20051)
+    ap.add_argument("--seed", type=int, default=BASE_SEED)
     args = ap.parse_args(argv)
 
     mn_rows = read_csv(args.mn_dir / "exp1_mininet.csv")

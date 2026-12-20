@@ -31,6 +31,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "src"), str(REPO / "experiments")]
+from seeds import BASE_SEED, with_seed, write_run_info  # noqa: E402
 
 import exp1_real_error as e1  # noqa: E402  共用 absent_keys、PHIS
 from metrics import ErrorHHAccumulator  # noqa: E402
@@ -147,7 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--max-pps", type=int, default=8000, help="速率上限（BMv2 吞吐量，換機器時要重新量）")
     ap.add_argument("--max-retries", type=int, default=3)
     ap.add_argument("--wait-margin", type=float, default=30.0, help="送完後最多再等幾秒讓交換器處理完")
-    ap.add_argument("--seed", type=int, default=20051)
+    ap.add_argument("--seed", type=int, default=BASE_SEED)
     ap.add_argument("--out", type=Path, default=REPO / "results" / "csv_exp1_mn")
     ap.add_argument("--dry-run", action="store_true", help="只列出流量規劃，不啟動 Mininet")
     return ap
@@ -170,7 +171,7 @@ def main(argv=None, bench=None) -> list[dict]:
     if args.dry_run:
         dry_run(args)
         return []
-    args.out.mkdir(parents=True, exist_ok=True)
+    write_run_info(args.out, "exp1-mn", args)
     own = bench is None
     if own:
         from sdn.exp1_bench import MininetBench
@@ -179,7 +180,7 @@ def main(argv=None, bench=None) -> list[dict]:
     try:
         for si, name in enumerate(args.scenarios):
             for ei, eps in enumerate(args.eps):
-                rows.append(run_scenario(bench, SCENARIOS[name], si, ei, eps, args, args.out))
+                rows.append({"seed": args.seed} | run_scenario(bench, SCENARIOS[name], si, ei, eps, args, args.out))
                 write_csv(args.out / "exp1_mininet.csv", rows)  # 每完成一組就寫一次
     finally:
         if own:

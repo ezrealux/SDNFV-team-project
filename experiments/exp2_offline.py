@@ -32,6 +32,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
+from seeds import BASE_SEED, with_seed, write_run_info  # noqa: E402
 
 from adaptive import SampledAlpha, SlackTable, TrueAlpha, WidthPolicy  # noqa: E402
 from adaptive.streams import DEFAULT_MIXED, DEFAULT_ZIPF, Epoch, mixed_schedule, pcap_epochs, zipf_schedule  # noqa: E402
@@ -54,7 +55,7 @@ class Config:
     alpha_margin: float = 0.1
     w_min: int = 16
     quantum: int = 8
-    seed: int = 20051
+    seed: int = BASE_SEED
     phis: tuple[float, ...] = PHIS
 
 
@@ -257,7 +258,7 @@ def add_common_args(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--max-packets", type=int, default=None)
     ap.add_argument("--slack-csv", type=Path, default=REPO / "results" / "csv_exp1" / "exp1.csv")
     ap.add_argument("--slack-sources", nargs="*", default=None, help="只用這些 source 前綴建 slack 表（預設全部）")
-    ap.add_argument("--seed", type=int, default=20051)
+    ap.add_argument("--seed", type=int, default=BASE_SEED)
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
 
 
@@ -281,8 +282,10 @@ def main(argv=None) -> tuple[list[dict], list[dict]]:
     rows, summ = run_all(build_sequences(args), args.eps, config_from(args), load_table(args), args.jobs,
                          oracles=not args.no_oracles)
     args.out.mkdir(parents=True, exist_ok=True)
+    rows, summ = with_seed(rows, args.seed), with_seed(summ, args.seed)
     write_csv(args.out / "epochs.csv", rows)
     write_csv(args.out / "summary.csv", summ)
+    write_run_info(args.out, "exp2", args)
     print(f"wrote {args.out}/epochs.csv ({len(rows)} rows), summary.csv ({len(summ)} rows)")
     print(f"{'sequence':<8}{'strategy':<16}{'ε':>7}{'saving':>8}{'viol':>6}{'bndry':>6}{'prec':>6}{'rec':>6}")
     for s in summ:

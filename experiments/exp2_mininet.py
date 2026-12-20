@@ -32,6 +32,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "src"), str(REPO / "experiments")]
+from seeds import with_seed, write_run_info  # noqa: E402
 
 import exp1_mininet as mn1  # noqa: E402  pass_errors、golden_registers、ROWS
 import exp2_offline as e2  # noqa: E402
@@ -94,7 +95,7 @@ def run(args, bench) -> tuple[list[dict], list[dict]]:
     table = e2.load_table(args)
     cfg = e2.config_from(args)
     out = args.out
-    out.mkdir(parents=True, exist_ok=True)
+    write_run_info(out, "exp2-mn", args)
     rows: list[dict] = []
     fam = FAMILIES[args.family]
     per_pass = mn1.ROWS // args.d
@@ -155,8 +156,8 @@ def run(args, bench) -> tuple[list[dict], list[dict]]:
             rows[-2]["sampled_pkts"] = dec.sampled_pkts
             print(f"{label} w={w}/{w_static} (-{100 * (1 - w / w_static):.0f}%)  α={estimate_alpha(counts):.2f} "
                   f"α̂_next={dec.alpha_hat:.2f} w_next={dec.w_next}  pps={pps_k} N={N}  {time.time() - t0:.0f}s", flush=True)
-            e2.write_csv(out / "epochs.csv", rows)   # 每個 epoch 寫一次
-    summ = e2.summarize(rows)
+            e2.write_csv(out / "epochs.csv", with_seed(rows, args.seed))   # 每個 epoch 寫一次
+    rows, summ = with_seed(rows, args.seed), with_seed(e2.summarize(rows), args.seed)
     e2.write_csv(out / "summary.csv", summ)
     return rows, summ
 

@@ -1,0 +1,40 @@
+{
+ "experiment": "theorem1",
+ "seed": 20051,
+ "args": {
+  "R": null,
+  "adv_light": 1000,
+  "d_max": 5,
+  "dists": [
+   "uniform",
+   "zipf0.5",
+   "zipf1.0",
+   "zipf1.5",
+   "zipf2.0",
+   "adversarial"
+  ],
+  "eps": [
+   0.1,
+   0.05,
+   0.01,
+   0.005,
+   0.001
+  ],
+  "families": [
+   "pairwise",
+   "crc32_salted",
+   "modulo"
+  ],
+  "jobs": 2,
+  "n_absent": 1000,
+  "n_items": 10000,
+  "n_total": 1000000,
+  "out": "results/csv",
+  "quick": false,
+  "seed": 20051
+ },
+ "argv": [
+  "--out",
+  "results/csv"
+ ]
+}

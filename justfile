@@ -87,3 +87,15 @@ exp2-mn *ARGS: build
 # 畫實驗 2 的圖 -> results/figures_exp2/（--mn-dir results/csv_exp2_mn 可疊上 2b 的實測）
 plot-exp2 *ARGS: build
     {{run}} {{image}} python3 visualization/exp2.py {{ARGS}}
+
+# 依 seed 規格（src/seeds.py）跑完一個實驗的全部 seed，並彙整、檢查 -> <基準目錄>_seeds/；KIND：exp1、exp2、exp2-sweep、exp1-mn、exp2-mn
+seeds KIND *ARGS: build
+    {{run}} {{image}} python3 experiments/run_seeds.py {{KIND}} {{ARGS}}
+
+# 實驗 1b 的全部 seed（Mininet + BMv2；已有 raw/ 的目錄會續跑，不必再送包）
+exp1-mn-seeds *ARGS: build
+    {{run}} {{image}} python3 experiments/run_seeds.py exp1-mn {{ARGS}}
+
+# 實驗 2b 的全部 seed，取樣率 0.01 與 0.1 兩組（Mininet + BMv2；已有 raw/ 的目錄會續跑，不必再送包）
+exp2-mn-seeds *ARGS: build
+    {{run}} {{image}} python3 experiments/run_seeds.py exp2-mn {{ARGS}}

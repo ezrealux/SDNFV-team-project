@@ -28,6 +28,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
+from seeds import BASE_SEED, with_seed, write_run_info  # noqa: E402
 
 from metrics import ErrorHHAccumulator, row_errors  # noqa: E402
 from metrics.epoch import absent_keys  # noqa: E402,F401  1b、實驗 2 也從這裡取用
@@ -97,7 +98,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--quick", action="store_true", help="R = 20")
     ap.add_argument("-R", type=int, default=None, help="hash 抽樣次數（預設 200；--quick 為 20）")
-    ap.add_argument("--seed", type=int, default=20051)
+    ap.add_argument("--seed", type=int, default=BASE_SEED)
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--eps", nargs="+", type=float, default=EPS)
     ap.add_argument("--phi", nargs="+", type=float, default=PHIS, help="Heavy Hitter 門檻 φ（a ≥ φN）")
@@ -131,7 +132,7 @@ def main(argv=None) -> None:
             results[futs[f]] = f.result()
             r = results[futs[f]]
             print(f"[{n}/{len(jobs)}] {r['source']}#{r['window']} ε={r['eps']}  {time.time() - t0:.0f}s", flush=True)
-    rows = [results[i] for i in range(len(jobs))]
+    rows = with_seed([results[i] for i in range(len(jobs))], args.seed)
 
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / "exp1.csv"
@@ -139,6 +140,7 @@ def main(argv=None) -> None:
         wr = csv.DictWriter(f, fieldnames=list(rows[0]))
         wr.writeheader()
         wr.writerows(rows)
+    write_run_info(args.out, "exp1", args)
     print(f"wrote {path} ({len(rows)} rows)")
     bad = [r for r in rows if r["c1_violations"]]
     print("C1（不低估）:", "OK" if not bad else f"FAIL {[(r['source'], r['window'], r['eps']) for r in bad]}")

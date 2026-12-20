@@ -1,0 +1,40 @@
+{
+ "experiment": "exp1",
+ "seed": 20052,
+ "args": {
+  "R": null,
+  "d": 4,
+  "eps": [
+   0.1,
+   0.05,
+   0.01,
+   0.005
+  ],
+  "jobs": 2,
+  "max_packets": null,
+  "max_windows": null,
+  "n_items": 10000,
+  "n_total": 100000,
+  "out": "/work/results/csv_exp1_seeds/seed20052",
+  "pcap": [
+   "data/mawi_F_20240115.pcap"
+  ],
+  "phi": [
+   0.01,
+   0.005
+  ],
+  "quick": false,
+  "seed": 20052,
+  "window_packets": 100000,
+  "zipf": [
+   0.0,
+   0.5,
+   1.0,
+   1.5,
+   2.0
+  ]
+ },
+ "argv": [
+  "exp1"
+ ]
+}

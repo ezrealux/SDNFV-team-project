@@ -25,6 +25,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "src"), str(REPO / "experiments")]
 
 import exp2_offline as e2  # noqa: E402
+from seeds import with_seed, write_run_info  # noqa: E402
 
 DEFAULT_SWEEP = {
     "safety": [1.0, 1.25, 1.5, 2.0, 3.0, 4.0],
@@ -72,7 +73,9 @@ def main(argv=None) -> list[dict]:
                 f"{s['sequence']}/ε={s['eps']:g}: save {s['saving']:.2f} viol {s['viol_rate']:.2f} prec {s['hh_prec_0.01']:.2f}"
                 for s in a), flush=True)
     args.out.mkdir(parents=True, exist_ok=True)
+    out = with_seed(out, args.seed)
     e2.write_csv(args.out / "sweep.csv", out)
+    write_run_info(args.out, "exp2-sweep", args)
     print(f"wrote {args.out / 'sweep.csv'} ({len(out)} rows)")
     return out
 

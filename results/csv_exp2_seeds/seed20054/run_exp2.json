@@ -1,0 +1,35 @@
+{
+ "experiment": "exp2",
+ "seed": 20054,
+ "args": {
+  "R": 50,
+  "alpha_margin": 0.1,
+  "d": 4,
+  "eps": [
+   0.01,
+   0.005
+  ],
+  "hold": 2,
+  "jobs": 2,
+  "max_packets": null,
+  "max_windows": null,
+  "n_mixed": 30000,
+  "n_total": 100000,
+  "no_oracles": false,
+  "out": "/work/results/csv_exp2_seeds/seed20054",
+  "pcap": [],
+  "rate": 0.01,
+  "safety": 1.5,
+  "seed": 20054,
+  "sequence": [
+   "zipf",
+   "mixed"
+  ],
+  "slack_csv": "/work/results/csv_exp1/exp1.csv",
+  "slack_sources": null,
+  "window_packets": 100000
+ },
+ "argv": [
+  "exp2"
+ ]
+}

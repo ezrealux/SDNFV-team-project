@@ -107,29 +107,42 @@ just exp2-mn --eps 0.01 0.005 --rate 0.1  --out results/csv_exp2_mn_rate0.1
 just plot-exp2 --mn-dir results/csv_exp2_mn
 ```
 
-### 多個 seed 與誤差棒
+### seed 規格
 
-報告裡的 1a、2a、2c 都重複多個 seed，以平均值 ± 95% CI 呈現。seed 20051 是上面指令的預設值，結果在 `results/csv_exp1/`、`results/csv_exp2/`；
-其他 seed 輸出到 `results/csv_*_seeds/seed<N>/`。在 2 核 VM 上全部約 17 分鐘（含 Theorem 1）。
+所有實驗的 seed 由 [`src/seeds.py`](src/seeds.py) 統一定義，**不要在指令裡自己指定 `--seed` 或 `--out`**，改用 `just seeds`：
+
+| 實驗 | seed | 基準目錄（seed 20051） | 其他 seed | 每個 seed 換掉什麼 |
+|---|---|---|---|---|
+| Theorem 1（Python、P4） | 只用 20051 | `results/csv`、`results/csv_p4_*` | — | 重複由 R 次 hash 抽樣承擔 |
+| 1a | 20051–20053 | `results/csv_exp1` | `results/csv_exp1_seeds/seed<N>/` | Zipf：資料與 hash；MAWI：只有 hash |
+| 1b | 20051–20053 | `results/csv_exp1_mn` | `results/csv_exp1_mn_seeds/seed<N>/` | 流量規劃與 hash（每個 seed 內另有 10 次送包） |
+| 2a | 20051–20055 | `results/csv_exp2` | `results/csv_exp2_seeds/seed<N>/` | 流量序列、controller 取樣、hash |
+| 2c | 20051–20053 | `results/csv_exp2` | `results/csv_exp2_seeds/seed<N>/` | 同 2a |
+| 2b（取樣率 0.01 / 0.1） | 20051–20053 | `results/csv_exp2_mn`、`results/csv_exp2_mn_rate0.1` | `<基準目錄>_seeds/seed<N>/` | 同 2a |
 
 ```sh
-for s in 20052 20053 20054 20055; do
-  just exp2 --sequence zipf mixed --eps 0.01 0.005 -R 50 --seed $s --out results/csv_exp2_seeds/seed$s
-done
-for s in 20052 20053; do
-  just exp2-sweep --sequence zipf mixed --eps 0.01 0.005 -R 30 --seed $s --out results/csv_exp2_seeds/seed$s
-  just exp1 --pcap data/mawi_F_20240115.pcap --window-packets 100000 --zipf 0.0 0.5 1.0 1.5 2.0 \
-      --seed $s --out results/csv_exp1_seeds/seed$s
-done
+just seeds exp2              # 2a：跑完規格中的全部 seed，彙整並檢查 -> results/csv_exp2_seeds/summary_agg.csv
+just seeds exp2-sweep        # 2c -> results/csv_exp2_seeds/sweep_agg.csv
+just seeds exp1              # 1a -> results/csv_exp1_seeds/exp1_agg.csv
+just exp1-mn-seeds           # 1b（Mininet + BMv2）-> results/csv_exp1_mn_seeds/exp1_mininet_agg.csv
+just exp2-mn-seeds           # 2b（Mininet + BMv2），兩種取樣率 -> results/csv_exp2_mn{,_rate0.1}_seeds/summary_agg.csv
+just seeds exp2 --dry-run    # 只列出 seed 與輸出目錄
+```
 
-# 彙整（平均值、標準差、95% CI）並畫誤差棒
-just run python3 experiments/aggregate_seeds.py exp2 results/csv_exp2 results/csv_exp2_seeds/seed* --out results/csv_exp2_seeds
-just run python3 experiments/aggregate_seeds.py exp1 results/csv_exp1 results/csv_exp1_seeds/seed* --out results/csv_exp1_seeds
+- 已完成的 seed 會跳過（`--force` 重跑）；交換器實驗的目錄裡有 `raw/` 時從 `raw/` 續跑，不必再送包。
+- 其餘參數原樣傳給實驗程式，例如換機器時降速：`just exp2-mn-seeds --pps 2000`。
+- 每次執行會在輸出目錄寫 `run_<實驗>.json`（seed 與全部參數），CSV 也有 `seed` 欄位。
+- 彙整（`experiments/aggregate_seeds.py`）前會檢查：每個目錄都有 seed 紀錄、沒有重複的 seed、包含規格中的全部 seed、除了速率等執行細節之外參數都相同。任何一項不符就停止，不寫出結果。
+- 舊版程式產生的交換器結果（`results/csv_exp1_mn`、`results/csv_exp2_mn*`）沒有 seed 紀錄，彙整會拒絕。在原來那台機器上執行 `just exp1-mn-seeds`、`just exp2-mn-seeds`：seed 20051 會從 `raw/` 續跑補上紀錄（`raw/params.json` 記錄了當時的 seed，不符時會拒絕續跑），20052、20053 才真的送包。
+
+畫誤差棒：
+
+```sh
 just plot-exp2 --agg-dir results/csv_exp2_seeds --mn-dir results/csv_exp2_mn
 just plot-exp1 --agg-csv results/csv_exp1_seeds/exp1_agg.csv
 ```
 
-`results/figures_exp1/`、`results/figures_exp2/` 目前的圖就是用最後兩行產生的。
+`results/figures_exp1/`、`results/figures_exp2/` 目前的圖就是用這兩行產生的。在 2 核 VM 上，2a、2c、1a 的全部 seed 加上 Theorem 1 約 17 分鐘。
 
 ## 拓樸與架構
 
