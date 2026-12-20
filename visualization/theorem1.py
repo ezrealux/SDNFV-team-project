@@ -55,11 +55,12 @@ def bound_line(ax, ds):
     ax.plot(ds, np.exp(-np.asarray(ds, float)), ls="--", color=INK, lw=1.2, label=r"bound $e^{-d}$ (= δ)")
 
 
-def f1_failure_vs_d(df, out):
-    """C4：整體失敗率 vs d，各 ε 分面。"""
+def f1_failure_vs_d(df, out, only_eps=None):
+    """C4：整體失敗率 vs d，各 ε 分面；only_eps 時只畫那一格（報告用的精簡版，檔名加 _eps<ε>）。"""
     pw = df[df.family == "pairwise"]
-    eps_list = sorted(pw.eps.unique(), reverse=True)
-    fig, axes = plt.subplots(1, len(eps_list), figsize=(3 * len(eps_list), 3.2), sharey=True)
+    eps_list = [only_eps] if only_eps is not None else sorted(pw.eps.unique(), reverse=True)
+    size = (5.4, 3.6) if only_eps is not None else (3 * len(eps_list), 3.2)
+    fig, axes = plt.subplots(1, len(eps_list), figsize=size, sharey=True)
     floor = 1 / (pw.R.iloc[0] * pw.Q.max())
     for ax, eps in zip(np.atleast_1d(axes), eps_list):
         sub = pw[pw.eps == eps]
@@ -76,10 +77,16 @@ def f1_failure_vs_d(df, out):
         ax.set_title(f"ε = {eps}  (w = {sub.w.iloc[0]})")
         ax.set_xlabel("d (rows)")
     np.atleast_1d(axes)[0].set_ylabel(r"Pr[$\hat a_i - a_i > \varepsilon N$]")
-    fig.legend(handles=legend_handles(DIST_STYLE), loc="upper center", ncol=7, bbox_to_anchor=(0.5, -0.02))
-    fig.suptitle("C4: failure probability vs depth (pairwise). Zero-failure points omitted; "
-                  "dotted line = 1/(R·Q) detection floor", y=1.02)
-    fig.savefig(out / "theorem1_F1_failure_vs_d.png")
+    if only_eps is not None:
+        fig.legend(handles=legend_handles(DIST_STYLE), loc="upper center", ncol=4, bbox_to_anchor=(0.5, -0.02), fontsize=8)
+        fig.suptitle("C4: failure probability vs depth (pairwise)\n"
+                     "zero-failure points omitted; dotted = 1/(R·Q) detection floor", y=1.06, fontsize=9)
+        fig.savefig(out / f"theorem1_F1_failure_vs_d_eps{only_eps:g}.png")
+    else:
+        fig.legend(handles=legend_handles(DIST_STYLE), loc="upper center", ncol=7, bbox_to_anchor=(0.5, -0.02))
+        fig.suptitle("C4: failure probability vs depth (pairwise). Zero-failure points omitted; "
+                     "dotted line = 1/(R·Q) detection floor", y=1.02)
+        fig.savefig(out / "theorem1_F1_failure_vs_d.png")
     plt.close(fig)
 
 
@@ -211,13 +218,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", type=Path, default=REPO / "results" / "csv")
     ap.add_argument("--out", type=Path, default=REPO / "results" / "figures")
-    ap.add_argument("--eps", type=float, default=0.01, help="F3 / F5 用的 ε")
+    ap.add_argument("--eps", type=float, default=0.01, help="F3 / F5 與精簡版 F1 用的 ε")
     ap.add_argument("-d", type=int, default=3, help="F3 / F4 用的 d")
     args = ap.parse_args(argv)
     df = pd.read_csv(args.csv / "theorem1.csv")
     hist = pd.read_csv(args.csv / "theorem1_hist.csv")
     args.out.mkdir(parents=True, exist_ok=True)
     f1_failure_vs_d(df, args.out)
+    if args.eps in set(df.eps):
+        f1_failure_vs_d(df, args.out, only_eps=args.eps)   # 精簡版：只畫 --eps 那一格
     f2_expectation(df, args.out)
     f3_cdf(hist, args.eps, args.d, args.out)
     f4_error_vs_eps(df, args.d, args.out)

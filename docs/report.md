@@ -84,7 +84,9 @@ m = ⌈1/ε⌉ − 1 個重項目加上輕項目，讓單列失敗率接近 1/e�
     C2 在 30 組設定中有 6 組的 CI 下界高於 1（Bonferroni 校正後），最大是 zipf2.0、ε = 0.005 的 1.031，與 BMv2 上 zipf2.0 的 1.007 同方向。
   - x mod w：沒有隨機性，d 列完全相同，C4 在 57/150 組設定違反。
 
-![F1 failure vs d](../results/figures/theorem1_F1_failure_vs_d.png)
+<img src="../results/figures/theorem1_F1_failure_vs_d_eps0.01.png" alt="F1 failure vs d (ε = 0.01)" width="340">
+
+（其餘 ε 的版本見 `results/figures/theorem1_F1_failure_vs_d.png`。）
 ![F3 error CDF](../results/figures/theorem1_F3_error_cdf.png)
 
 ### 3.3 BMv2 交換器（ε = 0.01，w = 272，d ≤ 4）
