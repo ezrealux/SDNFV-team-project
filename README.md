@@ -7,12 +7,8 @@
 
 書面報告：[docs/report.md](docs/report.md)。各實驗的設計與完整結果見 `docs/`（[§ 文件](#文件)）。
 
-> **⚠️ 待更新（組員量測後刪除這段註記）**
->
-> 下面「重現每張圖」表格中的耗時，標 **【待量測】** 的項目（1c）還沒有實測數字。
-> 純 Python 的項目已在 2 核 VM 上實測（`results/offline_timing.log`）；BMv2 / Mininet 實驗（Theorem 1 P4 版、1b、2b）的數字來自 `docs/` 的紀錄。
-> 所有 BMv2 / Mininet 實驗都是在組員的機器上執行（見[執行環境](#執行環境)），不是在開發用的 VM 上，
-> 1c 需要 1b 的原始 ground truth（只在該機器上），所以耗時請由實際執行的組員量測、填入表格。填完後刪除這段註記，以及表格中的「【待量測】」字樣。
+> 「重現每張圖」表格中的耗時：純 Python 的項目在 2 核 VM 上實測（`results/offline_timing.log`）；
+> BMv2 / Mininet 實驗（Theorem 1 P4 版、1b、2b）與 1c 在[執行環境](#執行環境)的機器上實測（1c 需要 1b 的原始 ground truth，只在該機器上）。
 
 ## 執行環境
 
@@ -45,7 +41,7 @@ just smoke    # BMv2 上的 CM Sketch 與 Python golden model 逐位元比對（
 | `figures_p4_n4000/` | Theorem 1 P4 執行 A：adversarial，N = 3980 | 見下方「Theorem 1 P4 版」 | 約 20 分鐘（2 組 × 10 分鐘） | 是 |
 | `figures_p4_all/` | Theorem 1 P4 執行 B + C：N ≈ 20000，4 種分布 | 見下方「Theorem 1 P4 版」 | 約 8 小時（B：2 × 54 分鐘；C：6 × 54–63 分鐘） | 是 |
 | `figures_exp1/` | 1a：slack 與 HH precision vs α（合成 Zipf + MAWI） | 見下方「實驗 1」 | 約 20 秒（2 核 VM，MAWI 已解析並快取；第一次解析 pcap 另計） | 否 |
-| （同上，三角形點） | 1b：Mininet + iperf3 混流；1c：交叉驗證 | 見下方「實驗 1」 | 1b 約 0.4 小時；1c 【待量測】 | 1b 是 |
+| （同上，三角形點） | 1b：Mininet + iperf3 混流；1c：交叉驗證 | 見下方「實驗 1」 | 1b 約 0.4 小時；1c 約 4 秒（含 docker build 快取檢查約 1 秒） | 1b 是 |
 | `figures_exp2/` F1、F2 | 2a：離線閉環 | `just exp2 --sequence zipf mixed --eps 0.01 0.005 -R 50` | 約 1 分鐘（2 核 VM） | 否 |
 | `figures_exp2/` F3、F4 | 2c：敏感度掃描 | `just exp2-sweep --sequence zipf mixed --eps 0.01 0.005 -R 30` | 約 75 秒（2 核 VM） | 否 |
 | `figures_exp2/` F2 疊加 | 2b：Mininet + BMv2 閉環 | 見下方「實驗 2」 | 每個取樣率 × ε 約 5 分鐘（共 4 組約 20 分鐘） | 是 |

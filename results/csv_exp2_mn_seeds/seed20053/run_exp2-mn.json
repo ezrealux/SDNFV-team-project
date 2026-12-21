@@ -1,0 +1,47 @@
+{
+ "experiment": "exp2-mn",
+ "seed": 20053,
+ "args": {
+  "R": 100,
+  "alpha_margin": 0.1,
+  "d": 4,
+  "dry_run": false,
+  "eps": [
+   0.01,
+   0.005
+  ],
+  "family": "pairwise",
+  "hold": 2,
+  "jobs": 24,
+  "max_packets": null,
+  "max_pps": 8000,
+  "max_retries": 3,
+  "max_windows": null,
+  "n_mixed": 30000,
+  "n_total": 100000,
+  "out": "/work/results/csv_exp2_mn_seeds/seed20053",
+  "pcap": [],
+  "phases": [
+   "flat:4",
+   "e50_k2:4",
+   "e90_k4:4",
+   "mice_zipf1:4",
+   "e30_k1:4"
+  ],
+  "pps": 3000,
+  "rate": 0.01,
+  "safety": 1.5,
+  "seed": 20053,
+  "sequence": [
+   "zipf",
+   "mixed"
+  ],
+  "slack_csv": "/work/results/csv_exp1/exp1.csv",
+  "slack_sources": null,
+  "wait_margin": 30.0,
+  "window_packets": 100000
+ },
+ "argv": [
+  "exp2-mn"
+ ]
+}

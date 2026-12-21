@@ -1,0 +1,31 @@
+{
+ "experiment": "exp1-mn",
+ "seed": 20051,
+ "args": {
+  "d": 4,
+  "dry_run": false,
+  "eps": [
+   0.01
+  ],
+  "family": "pairwise",
+  "max_pps": 8000,
+  "max_retries": 3,
+  "n_total": 30000,
+  "out": "/work/results/csv_exp1_mn",
+  "passes": 10,
+  "pps": 3000,
+  "scenarios": [
+   "flat",
+   "mice_zipf1",
+   "e30_k1",
+   "e50_k2",
+   "e70_k4",
+   "e90_k4"
+  ],
+  "seed": 20051,
+  "wait_margin": 30.0
+ },
+ "argv": [
+  "exp1-mn"
+ ]
+}

@@ -1,0 +1,70 @@
+Linux 7.0.0-48-generic (sheldon-hung-Raider-16-Max-HX-B2WJ) 	12/22/26 	_x86_64_	(24 CPU)
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:10        0    114384  204.00    1.00    0.00    0.00  205.00    21  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:11        0    114440   25.00   12.00    0.00    0.00   37.00    20  simple_switch
+02:11:11        0    114474   31.00    3.00    0.00    0.00   34.00     7  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:12        0    114440   87.00   15.00    0.00    0.00  102.00    20  simple_switch
+02:11:12        0    114474    3.00    2.00    0.00    0.00    5.00    11  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:13        0    114440   96.00    6.00    0.00    0.00  102.00    20  simple_switch
+02:11:13        0    114474    4.00    1.00    0.00    0.00    5.00    13  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:14        0    114440   96.00    5.00    0.00    0.00  101.00    20  simple_switch
+02:11:14        0    114474    4.00    1.00    0.00    0.00    5.00    13  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:15        0    114384    1.00    0.00    0.00    0.00    1.00    15  python3
+02:11:15        0    114440   27.00    4.00    0.00    0.00   31.00    20  simple_switch
+02:11:15        0    114511   26.00    1.00    0.00    0.00   27.00     4  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:16        0    114440   67.00   17.00    0.00    0.00   84.00    20  simple_switch
+02:11:16        0    114511    3.00    1.00    0.00    0.00    4.00     4  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:17        0    114440   77.00    7.00    0.00    0.00   84.00    20  simple_switch
+02:11:17        0    114511    4.00    0.00    0.00    0.00    4.00     5  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:18        0    114440   76.00    6.00    0.00    0.00   82.00    20  simple_switch
+02:11:18        0    114511    4.00    0.00    0.00    0.00    4.00     4  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:19        0    114440   29.70    1.98    0.00    0.00   31.68    20  simple_switch
+02:11:19        0    114547   25.74    0.99    0.00    0.00   26.73     4  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:20        0    114440   76.00    6.00    0.00    0.00   82.00    20  simple_switch
+02:11:20        0    114547    4.00    1.00    0.00    0.00    5.00     4  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:21        0    114440   76.00    8.00    0.00    0.00   84.00    20  simple_switch
+02:11:21        0    114547    3.00    0.00    0.00    0.00    3.00     4  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:22        0    114440   69.00    8.00    0.00    0.00   77.00    20  simple_switch
+02:11:22        0    114547    7.00    0.00    0.00    0.00    7.00     4  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:23        0    114384    1.00    0.00    0.00    0.00    1.00    14  python3
+02:11:23        0    114440   46.00    6.00    0.00    0.00   52.00    20  simple_switch
+02:11:23        0    114570   27.00    1.00    0.00    0.00   28.00     5  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:24        0    114440   69.00   35.00    0.00    0.00  104.00    20  simple_switch
+02:11:24        0    114570    3.00    1.00    0.00    0.00    4.00     5  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:25        0    114440   82.00   23.00    0.00    0.00  105.00    20  simple_switch
+02:11:25        0    114570    4.00    0.00    0.00    0.00    4.00     6  python3
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command
+02:11:26        0    114440   82.00    7.00    0.00    0.00   89.00    20  simple_switch
+02:11:26        0    114594    2.00    0.00    0.00    0.00    2.00    11  simple_switch_C
