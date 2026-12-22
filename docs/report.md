@@ -1,14 +1,17 @@
 # Count-Min Sketch 在 P4 交換器上的重現，以及依流量偏斜度動態配置 sketch 寬度
 
-> 草稿。由 `docs/` 下各份設計文件與 `results/` 的結果整理而成。標 **【待補】** 的地方還沒有資料，或需要組員確認。
-
 ## 摘要
 
-我們重現 Cormode & Muthukrishnan (2005) Count-Min Sketch (CMS) 的 Theorem 1：先用純 Python 模擬，再用 P4 在 BMv2 軟體交換器上實作，讓封包真的經過資料平面的 sketch。
-pairwise hash 下，五個主張（不低估、單列期望、單列失敗率、整體失敗率 ≤ e^−d、列間獨立）在兩個環境都沒有發現違反。
-salted CRC32 雖然整體失敗率仍在 bound 內，但列間不獨立，失敗率最高是獨立預測的 24 倍。這是論文的前提（pairwise independence）不成立造成的。
+重現：Cormode & Muthukrishnan (2005) Count-Min Sketch (CMS) 的 Theorem 1
+- 先用純 Python 模擬
+- 再用 P4 在 BMv2 軟體交換器上實作，讓封包真的經過資料平面的 sketch。
+- pairwise hash 下，五個主張（不低估、單列期望、單列失敗率、整體失敗率 ≤ $e^{−d}$、列間獨立）在兩個環境都沒有發現違反。
+  - salted CRC32 雖然整體失敗率仍在 bound 內，但列間不獨立，失敗率最高是獨立預測的 24 倍。
+- 因為論文的前提（pairwise independence）不成立造成的。
 
-改進的部分，我們發現實際誤差（99% 分位）只用到 Theorem 1 bound 的不到 1% 到約 45%，而且流量越偏斜越寬鬆。
+改進：
+我們發現實際誤差（99% 分位）只用到 Theorem 1 bound 的不到 1% 到約 45%
+- 而且流量越偏斜越寬鬆。
 因此我們讓 controller 定期估計偏斜度 α，依此調整 sketch 寬度 w。
 在 Mininet/BMv2 的閉環實驗中，有效寬度平均省下 44% 到 47%，20 個 epoch 中有 1 個超出 εN。
 代價是 heavy hitter (HH) precision 下降：ε = 0.01 時從 0.97 降到 0.77。
@@ -18,12 +21,18 @@ salted CRC32 雖然整體失敗率仍在 bound 內，但列間不獨立，失敗
 
 ## 1. 背景與問題
 
-CMS 用 d 列、每列 w 個計數器記錄資料流，查詢時取 d 列的最小值。Theorem 1 保證：
+Count-Min Sketch (CMS) Theorem 1：
+- 取 $w = ⌈e/ε⌉, d = ⌈ln(1/δ)⌉$、d 個 pairwise-independent 的 hash function
+- 建立一個 d 列、每列 w 個計數器的 CMS 記錄資料流
+- 更新時
+- 查詢時取 d 列的最小值。
 
-- 取 w = ⌈e/ε⌉、d = ⌈ln(1/δ)⌉，hash 來自 pairwise-independent family，
-- 則估計值 â_i ≥ a_i，且 Pr[â_i − a_i > ε‖a‖₁] ≤ δ。
+則 Theorem 1 保證：
+- 估計值 $â_i ≥ a_i$
+- $P[â_i − a_i > ε‖a‖₁] ≤ δ$。
 
-這是**最壞情況**的保證，和流量分布無關。SDN controller 若一律用這個公式配置交換器的 register，在高度偏斜的真實流量上可能浪費 SRAM。
+這是**最壞情況**的保證，和流量分布無關。
+SDN controller 若一律用這個公式配置交換器的 register，在高度偏斜的真實流量上可能浪費 SRAM。
 
 我們的問題有兩個：
 
@@ -36,42 +45,58 @@ CMS 用 d 列、每列 w 個計數器記錄資料流，查詢時取 d 列的最�
 
 | 項目 | 內容 |
 |---|---|
-| 機器 | MSI Raider 16 Max HX，原生 Ubuntu 26.04，Docker 回報 24 個 CPU |
+| 機器 | MSI Raider 16 Max HX，原生 Ubuntu 26.04，24 個 CPU |
 | 容器 | Ubuntu 24.04、Mininet 2.3.0、p4c 1.2.5、BMv2 1.15.8（simple_switch）、Python 3.12、iperf3 |
-| 拓樸 | 1 台 BMv2 switch s1 與 4 台 host：h1 送 Elephant 到 h3，h2 送 Mice 到 h4 |
-| 資料平面 | `p4/cms.p4`：key 為 IPv4 srcAddr，最多 8 列、每列最多 8192 個計數器；w、d、hash 參數都是 register，執行期可改，不必重新編譯 |
+| 拓樸 | 1 台 BMv2 switch s1 與 4 台 host |
+| 資料平面 | `p4/cms.p4`：key 為 IPv4 srcAddr，d 最多 8 列、每列 w 最多 8192 個計數器；用 register 儲存 w、d、hash |
 | 控制平面 | 純 Python（`src/sdn/bmv2.py`、`src/sdn/controller.py`），經 thrift 讀寫 register |
 | 真實資料 | MAWI samplepoint-F，2024-01-15 的前 200 萬個封包 |
 
-**和原始規劃的差異**：README 原本規劃用 Ryu（OpenFlow）當 controller。但 OpenFlow 管不到 P4 的 register，所以改成以 thrift 控制 BMv2 的純 Python controller。
+```
+                    controller（Python，src/sdn/controller.py）
+                    每個 epoch：讀 register、估計 α、決定下一個 w 並寫回
+                                   │ thrift（register_read / register_write）
+                                   |
+[ h1: Elephant（iperf3） ] ─┐      ▼        ┌──> [ h3 ]
+                            ├──> [ s1 ] ────┤
+[ h2: Mice（scapy） ] ──────┘  BMv2, cms.p4  └──> [ h4 ]
+                              CM Sketch (d×w)
+```
+h1 負責發送 Elephant flow 經 s1 到 h3，h2 負責發送 Mice flow 經 s1 到 h4
 
-**正確性檢查**：交換器上的每一次送包都檢查三件事，任一項不通過就作廢重送。
-
-1. `total` register 等於送出（或 tcpdump 擷取到）的封包數，也就是沒有掉包。
+**正確性檢查**：交換器上的每一次送包都做三項檢查，任一項不通過就作廢重送。
+1. 收到的封包數 == 送出的封包數，也就是沒有掉包。
 2. register 內容與 Python golden model 逐位元相同。
 3. （1b、2b）tcpdump 擷取沒有遺失。
-
-所以掉包只會拉長實驗時間，不會污染統計。另外，同參數下的 P4 版與 Python 版 CSV 逐位元組相同（R = 4 的配對測試）。
 
 ## 3. 重現：Theorem 1
 
 ### 3.1 要驗證的主張
 
-令 X_{i,j} = count[j, h_j(i)] − a_i 為第 j 列對 item i 的高估量，N = ‖a‖₁。
+令 $X_{i,j} = count[j, h_j(i)] − a_i$ 為第 j 列對 item i 的高估量，N = ‖a‖₁。
 
 | 編號 | 主張 | 判定 |
 |---|---|---|
-| C1 | â_i ≥ a_i | 低估次數 = 0 |
-| C2 | E[X_{i,j}] ≤ ‖a_{−i}‖₁ / w | 比值的 CI 包含或低於 1 |
-| C3 | Pr[X_{i,j} > εN] ≤ 1/e | 單列失敗率 |
-| C4 | Pr[â_i − a_i > εN] ≤ e^−d | 整體失敗率 |
+| C1 | $â_i ≥ a_i$ | 低估次數 = 0 |
+| C2 | $E[X_{i,j}] ≤ (N-a_i) / w$ | 比值的 CI 包含或低於 1 |
+| C3 | $P[X_{i,j} > εN] ≤ 1/e$ | 單列失敗率 |
+| C4 | $P[â_i − a_i > εN] ≤ e^{−d}$ | 整體失敗率 |
 | C5 | d 列獨立：d 列失敗率 = 單列失敗率^d | 實測對預測 |
 
-機率是對 **hash 的隨機選擇** 而言，所以固定資料流，重抽 R 次 hash。
-每組設定的 R 是 1000 或 2000 次獨立重複，以 95% CI 呈現；多組設定同時檢定時用 Bonferroni 校正。
+| 實驗參數 | 解釋 | 例子 |
+|---|---|---|
+| **n** | **不同 key 的個數** | 10⁴ 個不同的 src IP |
+| **N** | **總封包數**，即所有 key 的計數總和 `‖a‖₁` | 10⁶ 個封包 |
+| **分布** | 這 N 個封包**怎麼分給** n 個 key | 平均/偏斜分布 |
+| **R** | 資料固定，**重抽幾次 hash 重跑幾次** | R = 2000，即用 2000 組不同的 hash 跑同一份資料 2000 次 |
+| **seed** | 亂數產生器的起始值，同一個 seed 會得到同樣的結果 | 20051、20052、20053 |
 
-資料分布包括 Uniform、Zipf（s = 0.5 到 2.0），以及刻意構造的 **Adversarial**：
-m = ⌈1/ε⌉ − 1 個重項目加上輕項目，讓單列失敗率接近 1/e。這組用來確認 bound 是貼近的，不是空的。
+**分布**
+- **Uniform**：每個 key 的量差不多。
+- **Zipf(s)**：第 k 大的 key，量正比於 `1/k^s`。`s` 越大越偏斜。
+- **Adversarial**：刻意造的最壞情況，`⌈1/ε⌉ − 1` 個重項目加上許多輕項目，讓單列失敗率接近 `1/e`。
+- **Elephant/Mice 混流**：少數大流量混合大量小流量。
+- **MAWI**：真實的網路 trace。
 
 ### 3.2 純 Python（R = 2000，N = 10⁶，ε 五種，d = 1..5）
 
@@ -163,7 +188,6 @@ tcpdump 約 1%、`simple_switch_CLI` 約 2%。python3 包含送包端、controll
 | x mod w 違反 C4 | **論文本身的條件** | 沒有隨機性，d 列相同 |
 | BMv2 只跑 ε = 0.01、N 縮小 | **環境限制** | BMv2 為單一軟體行程，每次送包約 1.2 到 3.2 秒；完整掃描需要數十小時 |
 | 不限速時掉包 | **環境限制** | BMv2 輸入端緩衝不足；以限速、不補送的節奏、守門檢查處理 |
-| 2b 初次執行違反率 0.8 到 0.9 | **實作錯誤**（已修正） | 8 列用同一個 seed 建 RNG，d 列實際上等於 1 列。golden model 用同樣的錯誤 hash，所以逐位元比對沒有抓到。修正後重跑，結果與離線模擬一致 |
 
 ## 4. 改進：依偏斜度動態調整 sketch 寬度
 
@@ -301,13 +325,7 @@ static 的節省與違反率都是 0。單一 seed（20051）的結果都落在 
   1b、2b 的 CI 都以 seed 為獨立樣本（t 分布，n = 3）。
 - 1a 的真實資料只有一個 MAWI trace，換 seed 只能換 hash，無法重複流量本身。
 
-## 5. 從課程角度解釋：封包在哪裡被處理
-
-| 位置 | 做什麼 | 時間尺度 | 對結果的影響 |
-|---|---|---|---|
-| Data plane（s1 ingress pipeline） | 每個 IPv4 封包算 d 個 hash，各列 register 加 1；依 dstAddr 轉送 | 每個封包 | 誤差的來源全在這裡（碰撞）。hash 的品質決定 C5（crc32 的結果）。w 受 register 陣列大小（W_MAX = 8192）限制 |
-| Control plane（Python controller，thrift） | 每個 epoch：reset、寫入 w 與 hash 參數、讀回 register、估 α̂、決定下一個 w | 每個 epoch（約 10 秒） | 只能在 epoch 邊界改 w（改 w 會讓既有計數的 index 失效），所以**反應一定晚一個 epoch**。這直接造成 4.4 節的交界違反 |
-| 管理面（實驗腳本、tcpdump） | ground truth、守門檢查 | 離線 | 不屬於部署架構，只用於驗證 |
+## 5. 結論與下一步
 
 幾點觀察：
 
@@ -321,15 +339,13 @@ static 的節省與違反率都是 0。單一 seed（20051）的結果都落在 
    偏斜度估計、查表、遲滯判斷需要歷史狀態與浮點運算，放在 control plane。
    這個分工的代價就是上面的一個 epoch 延遲：control loop 越短，延遲越小，但 reset 越頻繁，每個 epoch 的 N 越小。
 
-## 6. 結論與下一步
-
-學到的事：
+結論：
 
 1. Theorem 1 在 P4 資料平面上可以重現。但「整體失敗率在 bound 內」不足以說明前提成立，要看列間獨立性（C5）與個別項目才看得出 hash 的問題。crc32 就是例子：C4 通過，C5 失敗。
 2. 最壞情況的 bound 對真實流量很寬鬆（只用到 22% 到 38%），偏斜越大越寬鬆，確實有動態縮小的空間。
 3. 動態縮小的主要代價是 HH 準確率，而不是 ε 的違反率。違反主要來自 control plane 的反應延遲，以及 slack 表在極端偏斜下的外推失效。
 
-不能宣稱的事：
+限制：
 
 - 縮小 w 後**沒有** Theorem 1 的保證，只有經驗規則。
 - 節省的是有效寬度，不是實體 SRAM。
@@ -344,17 +360,18 @@ static 的節省與違反率都是 0。單一 seed（20051）的結果都落在 
 3. 在 slack 表上限制最小 w，或以 heavy key 數量修正外推，處理極端偏斜。
 4. 加入更多真實 trace（CAIDA、不同時段的 MAWI），驗證時變流量下的表現。
 
-## 7. 分工
+## 6. 分工
 
 | 組員 | 負責 |
 |---|---|
-| SimbaFs | CMS 參考實作、P4 資料平面、Docker 環境、Theorem 1 Python 重現 |
-| ezrealux | 題目規劃、拓樸與實驗設計、Theorem 1 P4 重現、實驗 1/2 程式碼 |
-| sheldon-hung | 在實驗機器上執行 P4 Theorem 1、1b、2b；設定實驗環境參數；修正 Dockerfile 環境建置錯誤、 2b 的 hash 錯誤 |
+| 廖宏彰 (SimbaFs)      | CMS 參考實作、P4 資料平面、Docker 環境、Theorem 1 Python 重現 |
+| 洪慎庭 (sheldon-hung) | 在實驗機器上執行 P4 Theorem 1、1b、2b；設定實驗環境參數；修正 Dockerfile 環境建置錯誤、 2b 的 hash 錯誤 |
+| 廖偉辰 (ezrealux)     | 題目規劃、拓樸與實驗設計、Theorem 1 P4 重現、實驗 1,2 程式碼 |
 
-## 8. 重跑方式
+## 7. 重跑方式
 
-環境與指令見 README 與 `docs/dev-env.md`。每張圖對應的指令：
+環境與指令見 README 與 `docs/dev-env.md`。
+每張圖對應的指令：
 
 | 圖 | 指令 |
 |---|---|
@@ -363,7 +380,7 @@ static 的節省與違反率都是 0。單一 seed（20051）的結果都落在 
 | `results/figures_exp1/` | `docs/exp1-design.md`（1a、1b、1c） |
 | `results/figures_exp2/` | `docs/exp2-design.md`（2a、2b、2c） |
 
-README 有每張圖的指令與耗時。不需要 BMv2 的部分（Theorem 1 Python 版、1a、2a、2c）在 2 核 VM 上全部跑完約 20 分鐘，耗時記錄在 `results/offline_timing.log`。
+README 記載了每張圖的指令與耗時。
 
 ## 參考文獻
 
